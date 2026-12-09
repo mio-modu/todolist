@@ -579,7 +579,7 @@ body.dense .today,body.dense .left-count{font-size:11px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v23</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v24</button>
   </footer>
 </div>
 
@@ -1696,11 +1696,14 @@ function editResult(t, i, wrap){
    Alt+Shift+D 로 켜면, 네모에 손을 댈 때 어떤 이벤트가 실제로 오는지 찍어 준다.
    아무것도 안 찍히면 이벤트가 창까지 못 오는 것이고, pointerdown 만 찍히고
    아무 일도 없으면 처리하는 쪽이 잘못된 것이다. */
-let dbgOn = LS.get("ttw.dbg.v1", false), dbgBox = null;
+let dbgOn = LS.get("ttw.dbg.v1", true), dbgBox = null;   // v24: 처음부터 켜 둔다
 const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
-  dbgBox.textContent = dbgLines.slice(-9).join("\n") || "네모를 눌러 보세요…";
+  const head = dbgBox.firstChild;
+  if(head) head.textContent = `v24 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  const body = dbgBox.lastChild;
+  if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
 function dbg(msg){
   if(!dbgOn) return;
@@ -1712,24 +1715,51 @@ function dbg(msg){
 function setDbg(on){
   dbgOn = !!on; LS.set("ttw.dbg.v1", dbgOn);
   if(dbgBox){ dbgBox.remove(); dbgBox = null; }
-  if(!dbgOn) return;
+  if(!dbgOn){ showToast("이벤트 보기 끔"); return; }
   dbgBox = el("pre",{id:"dbgbox", style:"position:fixed;left:6px;right:6px;bottom:26px;z-index:99;margin:0;"+
     "max-height:148px;overflow:auto;background:rgba(10,13,18,.96);border:1px solid var(--accent);"+
     "border-radius:7px;padding:6px 8px;font-family:var(--font-mono);font-size:9.5px;line-height:1.45;"+
     "color:var(--ink);white-space:pre-wrap;user-select:text"});
-  document.body.append(dbgBox);
-  dbgLines.length = 0;
-  dbg("보기 켬 — " + navigator.userAgent.slice(0,80));
+  document.body.append(dbgBox);                 // ← 이 줄을 빠뜨려 창이 안 떴다
+  const head = el("div",{style:"color:var(--accent);margin-bottom:4px"});
+  const row = el("div",{style:"display:flex;gap:6px;margin-bottom:4px"});
+  row.append(el("button",{type:"button", text:"스스로 눌러보기",
+    style:"color:var(--accent2);text-decoration:underline",
+    onclick:()=>{
+      const t = [...tasks.values()].find(x=>(x.steps||[]).some(y=>!y.done));
+      if(!t){ dbg("시험: 안 끝난 세부가 없습니다"); return; }
+      const i = t.steps.findIndex(y=>!y.done);
+      dbg(`시험: "${t.steps[i].t.slice(0,16)}" 를 코드로 누름`);
+      toggleStep(t, i);
+      setTimeout(()=>dbg(`시험 결과: done=${(live(t).steps[i]||{}).done}`), 120);
+    }}));
+  row.append(el("button",{type:"button", text:"지우기",
+    style:"color:var(--muted);text-decoration:underline",
+    onclick:()=>{ dbgLines.length=0; dbgN=0; dbgPaint(); }}));
+  row.append(el("span",{style:"flex:1"}));
+  row.append(el("button",{type:"button", text:"닫기 (Alt+Shift+D)",
+    style:"color:var(--muted);text-decoration:underline", onclick:()=>setDbg(false)}));
+  dbgBox.append(head, row, el("div",{}));
+  dbgLines.length = 0; dbgN = 0;
+  dbg("보기 켬 · " + navigator.userAgent.slice(0,64));
   dbgPaint();
+  showToast("이벤트 보기 켬 — 세부 네모를 눌러 보세요");
 }
-["pointerdown","pointerup","click","mousedown","mouseup","dragstart"].forEach(k=>{
-  addEventListener(k,(e)=>{
-    if(!dbgOn) return;
-    const n = e.target && e.target.closest ? e.target.closest(".sbox,.box,.g,.sres,.sx,.sadd") : null;
-    if(!n && k!=="dragstart") return;
-    dbg(`${k} → ${n ? "."+String(n.className).split(" ")[0] : e.target.tagName}`);
-  }, true);
+/* 거르지 않고 **전부** 찍는다. 지난번엔 걸러 내느라 아무것도 안 찍혔다.
+   무엇이 안 오는지를 보려는 것인데 거르면 볼 수가 없다. */
+let dbgN = 0;
+function where(t){
+  if(!t) return "?";
+  if(t.nodeType !== 1) return String(t.nodeName||"?");
+  const c = String(t.getAttribute && t.getAttribute("class") || "").split(" ")[0];
+  const up = t.closest ? t.closest(".sbox,.box,.g,.sres,.sx,.sadd,.step,.row") : null;
+  const u = up ? " ⊂."+String(up.getAttribute("class")||"").split(" ")[0] : "";
+  return t.tagName.toLowerCase() + (c ? "."+c : "") + u;
+}
+["pointerdown","pointerup","click","mousedown","mouseup","dragstart","touchstart"].forEach(k=>{
+  addEventListener(k,(e)=>{ if(dbgOn){ dbgN++; dbg(`${k} ${where(e.target)}`); } }, true);
 });
+addEventListener("pointermove",()=>{ if(dbgOn) dbgN++; }, true);
 addEventListener("keydown",(e)=>{
   if(e.altKey && e.shiftKey && (e.key==="D"||e.key==="d"||e.code==="KeyD")){ e.preventDefault(); setDbg(!dbgOn); }
 });
@@ -2762,10 +2792,10 @@ async function applyPerms(st){
   const denied = Object.entries(st).filter(([k,v])=>v==="denied" && k!=="full-access").map(([k])=>k);
   $("#status-right").textContent = denied.length ? "권한 일부 꺼짐" : (trayOn||shortcutsOn ? "위젯 모드" : "");
 }
-{ // 판 번호를 눌러도 이벤트 보기가 켜진다. 지난번에 켜 두었으면 다시 켠다.
+{ // 판 번호를 눌러도 이벤트 보기가 켜진다. 켜 두었으면 창을 다시 열어도 켜진다.
   const bb = $("#build");
   if(bb) bb.addEventListener("click", ()=>setDbg(!dbgOn));
-  if(dbgOn) setDbg(true);
+  if(dbgOn) setTimeout(()=>setDbg(true), 300);   // 첫 그리기가 끝난 뒤에 띄운다
 }
 function offerInstall(state){
   if(state==="available") setBanner("install",{

@@ -579,7 +579,7 @@ body.dense .today,body.dense .left-count{font-size:11px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v24</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v25</button>
   </footer>
 </div>
 
@@ -819,12 +819,19 @@ function pushWrite(id, fn){
   chains.set(id, next);
   return next;
 }
+/* 차례가 중요하다. 예전에는 mirror() -> render() -> 저장 순이었다.
+   그래서 **그리기가 한 번 터지면 글이 아예 저장되지 않았다.** 화면이 안 바뀌는 데서
+   끝나지 않고 데이터까지 날아간 것이다.
+   이제는 저장을 먼저 보내고, 그린다. 셋을 따로 감싸 하나가 터져도 나머지는 간다. */
 function save(t){
   t.updatedAt = new Date().toISOString();
   tasks.set(t.id, t);
-  mirror(); render();
-  if(db) pushWrite(t.id, ()=> db.doc("tasks/"+t.id).set(clean(t)));
-  else { localOnly.add(t.id); mirror(); }
+  if(db){
+    try{ pushWrite(t.id, ()=> db.doc("tasks/"+t.id).set(clean(t))); dbg("save: 보냄"); }
+    catch(e){ dbg("save: 보내기 실패 "+(e&&e.message)); }
+  } else { localOnly.add(t.id); }
+  try{ mirror(); }catch(e){ dbg("save: 거울 실패 "+(e&&e.message)); }
+  try{ render(); dbg("save: 그림"); }catch(e){ dbg("save: 그리기 터짐 ‼ "+(e&&e.message)); throw e; }
 }
 function remove(id){
   tasks.delete(id); localOnly.delete(id);
@@ -1011,13 +1018,16 @@ function toggleStep(t0, i){
   const t = live(t0);
   dbg(`toggleStep(${i}) steps=${(t.steps||[]).length}`);
   if(!(t.steps && t.steps[i])) return;
-  const before = JSON.parse(JSON.stringify(t));
-  t.steps[i].done = !t.steps[i].done;
-  syncStepDates(t);
-  syncDone(t);
-  lastTouched = t.id;
-  save(t);
-  pushUndo(before, (t.steps[i].done ? "" : "되살림 — ") + t.steps[i].t);
+  try{
+    const before = JSON.parse(JSON.stringify(t));
+    t.steps[i].done = !t.steps[i].done;
+    dbg(`  뒤집음 → ${t.steps[i].done}`);
+    syncStepDates(t); syncDone(t);
+    lastTouched = t.id;
+    save(t);
+    pushUndo(before, (t.steps[i].done ? "" : "되살림 — ") + t.steps[i].t);
+    dbg("  끝");
+  }catch(e){ noteCrash("toggleStep", e); }
 }
 function addSteps(t, items){
   const list = items.map(x=>String(x).trim()).filter(Boolean).slice(0,40);
@@ -1144,6 +1154,17 @@ function tagsOf(t){
   return out;
 }
 
+/* 줄 하나가 터져도 목록 전체가 사라지면 안 된다. 터진 줄은 제목만이라도 내보내고,
+   무엇이 터졌는지는 보기창에 남긴다. 늘 떠 있는 창에는 이런 바닥이 필요하다. */
+function safeRow(t){
+  try{ return rowOf(t); }
+  catch(e){
+    noteCrash("줄: "+String(t && t.title || "?").slice(0,24), e);
+    return el("div",{class:"row"},
+      el("span",{class:"box"}),
+      el("div",{class:"mid"}, el("span",{class:"t", text:String(t && t.title || "(제목 없음)")})));
+  }
+}
 function rowOf(t){
   const lane = LANE[t.lane];
   const done = isDone(t);
@@ -1419,11 +1440,11 @@ function render(force){
     ));
     const rows = el("div",{class:"rows"});
     if(lane.id==="routine"){
-      for(const t of all) rows.append(rowOf(t));
+      for(const t of all) rows.append(safeRow(t));
     } else {
-      for(const t of open) rows.append(rowOf(t));
+      for(const t of open) rows.append(safeRow(t));
       if(shut.length){
-        if(ui.showDone){ for(const t of shut) rows.append(rowOf(t)); }
+        if(ui.showDone){ for(const t of shut) rows.append(safeRow(t)); }
         else rows.append(el("div",{class:"donehead"}, el("span",{text:`끝낸 일 ${shut.length}`}),
           el("button",{style:"color:var(--accent2);text-decoration:underline", text:"보기", onclick:()=>{ ui.showDone=true; saveUi(); render(); }})));
       }
@@ -1437,8 +1458,8 @@ function render(force){
     const n = lanesBox.querySelector(`[data-focus="${want}"]`);
     if(n){ n.focus(); if(n.setSelectionRange) try{ n.setSelectionRange(n.value.length, n.value.length); }catch(_){} }
   }
-  renderWeek();
-  syncDesktopBits();
+  try{ renderWeek(); }catch(e){ noteCrash("날짜 판", e); }
+  try{ syncDesktopBits(); }catch(e){ noteCrash("창 장식", e); }
 }
 
 /* ───────── 오른쪽: 날짜 판 ─────────
@@ -1696,12 +1717,31 @@ function editResult(t, i, wrap){
    Alt+Shift+D 로 켜면, 네모에 손을 댈 때 어떤 이벤트가 실제로 오는지 찍어 준다.
    아무것도 안 찍히면 이벤트가 창까지 못 오는 것이고, pointerdown 만 찍히고
    아무 일도 없으면 처리하는 쪽이 잘못된 것이다. */
-let dbgOn = LS.get("ttw.dbg.v1", true), dbgBox = null;   // v24: 처음부터 켜 둔다
+/* 범인을 잡았으니 다시 꺼 둔다. 화면을 가려서는 안 된다.
+   판 번호(v25)를 누르거나 Alt+Shift+D 로 언제든 다시 켤 수 있고,
+   그 사이에 터진 것은 crashes 에 모여 있다가 켜는 순간 보인다. */
+let dbgOn = LS.get("ttw.dbg.v1", false), dbgBox = null;
+/* 터진 것은 꺼져 있을 때도 모아 둔다. 켜는 순간 지난 사고가 보여야 한다. */
+const crashes = [];
+let lastCrashToast = 0;
+function noteCrash(what, e){
+  const m = (e && (e.stack || e.message) || String(e)).split("\n").slice(0,2).join(" / ");
+  crashes.push(`‼ ${what}: ${m}`.slice(0,220));
+  if(crashes.length > 12) crashes.shift();
+  if(dbgOn){ dbg(`‼ ${what}: ${m}`.slice(0,220)); return; }
+  // 조용히 묻어 두지 않는다. 무언가 터졌으면 알려 주고, 볼 길도 함께 준다.
+  if(Date.now() - lastCrashToast > 20000){
+    lastCrashToast = Date.now();
+    showToast(`안쪽에서 하나 걸렸습니다 — 오른쪽 아래 판 번호를 누르면 보입니다`);
+  }
+}
+addEventListener("error",(e)=>noteCrash("오류", e.error || e.message));
+addEventListener("unhandledrejection",(e)=>noteCrash("약속 깨짐", e.reason));
 const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v24 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v25 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -1742,6 +1782,7 @@ function setDbg(on){
   dbgBox.append(head, row, el("div",{}));
   dbgLines.length = 0; dbgN = 0;
   dbg("보기 켬 · " + navigator.userAgent.slice(0,64));
+  for(const c of crashes) dbgLines.push("(지난 사고) " + c);
   dbgPaint();
   showToast("이벤트 보기 켬 — 세부 네모를 눌러 보세요");
 }
@@ -2758,15 +2799,25 @@ async function registerShortcuts(){
   }catch(e){}
 }
 let lastBits = "";
+/* 창 장식(독 배지, 트레이)에 거는 말은 전부 감싼다. `setBadge` 가 약속을 안
+   돌려주는 판이면 `.catch` 에서 터진다. 장식이 할 일을 막아서는 안 된다. */
+function hush(v){ if(v && typeof v.catch === "function") v.catch(()=>{}); return v; }
+
 function syncDesktopBits(){
   if(!desktop || !desktop.window) return;
-  const n = todayLeft();
-  const bits = String(n)+"|"+trayOn;
-  if(bits===lastBits) return;
-  lastBits = bits;
-  desktop.app?.dock?.setBadge(n ? String(n) : "").catch(()=>{});
-  if(!trayOn) return;
-  desktop.tray.set({
+  try{
+    const n = todayLeft();
+    const bits = String(n)+"|"+trayOn;
+    if(bits===lastBits) return;
+    lastBits = bits;
+    hush(desktop.app?.dock?.setBadge?.(n ? String(n) : ""));
+    if(!trayOn) return;
+    syncTray(n);
+  }catch(e){ noteCrash("syncDesktopBits", e); }
+}
+function syncTray(n){
+  if(!(desktop && desktop.tray && desktop.tray.set)) return;
+  const r = desktop.tray.set({
     icon: drawTrayIcon(),
     title: String(n),
     toolTip: n ? `오늘 남은 일 ${n}개` : "오늘 할 일을 다 끝냈습니다",
@@ -2782,7 +2833,8 @@ function syncDesktopBits(){
       {type:"separator"},
       {label:"Claude에서 열기", href: ARTIFACT_URL},
     ],
-  }).catch(()=>{ trayOn = false; });
+  });
+  if(r && r.catch) r.catch(()=>{ trayOn = false; });
 }
 async function applyPerms(st){
   if(st["overlay"]==="granted") await applyOverlay();
@@ -2844,7 +2896,7 @@ async function bootDesktop(){
   document.body.classList.add("is-app");
   $("#addkbd").textContent = "⌥⇧T";
   rescueWindow();
-  desktop.app?.dock?.setIcon(drawAppIcon()).catch(()=>{});
+  hush(desktop.app?.dock?.setIcon?.(drawAppIcon()));
   const st = await desktop.permissions.state().catch(()=>null);
   if(!st) return;
   await applyPerms(st);

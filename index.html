@@ -261,6 +261,24 @@ input,select,textarea{font:inherit;color:inherit}
 .toast .sp{flex:1}
 .toast button{color:var(--accent);font-weight:600;font-size:12px}
 
+/* 촘촘 모드 — 같은 정보를 더 작은 면적에 */
+body.dense{font-size:12.5px}
+body.dense .topbar{height:32px}
+body.dense .compose{padding:8px 10px 7px}
+body.dense .field{height:34px}
+body.dense #new{font-size:13px}
+body.dense .chips{margin-top:5px}
+body.dense .chip{height:22px;font-size:11px}
+body.dense .scroll{padding:2px 10px 11px}
+body.dense .lane{margin-top:9px}
+body.dense .row{padding:3px 6px 3px 7px}
+body.dense .row .t{font-size:12.5px}
+body.dense .row .box{width:14px;height:14px;margin-top:1px}
+body.dense .row .note{font-size:11px}
+body.dense .tags{margin-top:2px}
+body.dense .statusbar{height:26px}
+body.dense .today,body.dense .left-count{font-size:11px}
+
 @media (prefers-reduced-motion: reduce){
   *{transition:none!important;animation:none!important}
 }
@@ -274,6 +292,9 @@ input,select,textarea{font:inherit;color:inherit}
     <span class="today" id="today">—</span>
     <span class="left-count" id="leftcount"></span>
     <span class="sp"></span>
+    <button class="iconbtn" id="btn-focus" title="오늘 할 것만 보기" aria-pressed="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="1.9" fill="currentColor" stroke="none"/></svg>
+    </button>
     <button class="iconbtn" id="btn-done" title="끝낸 일 보기" aria-pressed="false">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5l3.2 3.2L14 3"/></svg>
     </button>
@@ -483,7 +504,7 @@ function isLate(t){ return t.lane!=="routine" && !t.done && t.due && dayDiff(t.d
 
 /* ───────── 상태 ───────── */
 let tasks = new Map(Object.entries(LS.get(K.tasks,{})));
-let ui = Object.assign({lane:"must", collapsed:{}, showDone:false, opacity:84, ghost:false}, LS.get(K.ui,{}));
+let ui = Object.assign({lane:"must", collapsed:{}, showDone:false, opacity:84, ghost:false, dense:false, focus:false}, LS.get(K.ui,{}));
 let localOnly = new Set(LS.get(K.local,[]));
 let db = null, user = null, desktop = null, dbLive = false, loadedOnce = false;
 let undoStack = [];
@@ -592,6 +613,13 @@ function todayTotal(){
   return n;
 }
 
+function inFocus(t){
+  if(!ui.focus) return true;
+  if(t.pinned) return true;
+  if(t.lane==="routine") return isToday(t);
+  if(t.lane==="must") return !t.due || dayDiff(t.due,todayStr())<=0;
+  return false;
+}
 function tagsOf(t){
   const out = [];
   if(t.lane==="routine"){
@@ -647,10 +675,13 @@ function render(){
   $("#meterfill").style.width = total ? Math.round((total-left)/total*100)+"%" : "0%";
   $("#btn-done").setAttribute("aria-pressed", ui.showDone?"true":"false");
   $("#btn-done").classList.toggle("on", ui.showDone);
+  $("#btn-focus").setAttribute("aria-pressed", ui.focus?"true":"false");
+  $("#btn-focus").classList.toggle("on", ui.focus);
 
   lanesBox.innerHTML = "";
   for(const lane of LANES){
-    const all = sortedOf(lane.id);
+    const all = sortedOf(lane.id).filter(inFocus);
+    if(!all.length && ui.focus) continue;
     const open = all.filter(t=>!isDone(t));
     const shut = all.filter(t=>isDone(t));
     const closed = !!ui.collapsed[lane.id];
@@ -825,20 +856,25 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
   op.onchange = saveUi;
   grid.append(el("label",{text:"불투명도"}), el("div",{class:"rng"}, op, el("span",{class:"tag", text:ui.opacity+"%"})));
   s.append(grid);
-  const acts = el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:10px"});
+  const acts0 = el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:10px"});
+  const acts = el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:6px"});
+  acts0.append(el("button",{class:"copy", text:(ui.dense?"보통 간격으로":"촘촘하게 (같은 내용, 더 작게)"), onclick:(e)=>{ ui.dense=!ui.dense; saveUi(); applyDense(); e.currentTarget.textContent = ui.dense?"보통 간격으로":"촘촘하게 (같은 내용, 더 작게)"; }}));
+  acts0.append(el("button",{class:"copy", text:(ui.focus?"전체 보기":"오늘 할 것만 보기"), onclick:(e)=>{ ui.focus=!ui.focus; saveUi(); render(); e.currentTarget.textContent = ui.focus?"전체 보기":"오늘 할 것만 보기"; }}));
   const inApp = !!(desktop && desktop.window);
   if(inApp){
-    acts.append(el("button",{class:"copy", text:"오른쪽 위로 보내기", onclick:()=>desktop.window.place({anchor:"top_right", margin:22, width:380, height:640}).catch(()=>{})}));
-    acts.append(el("button",{class:"copy", text:"가늘게 (300×720)", onclick:()=>desktop.window.place({pin:"top_right", width:300, height:720}).catch(()=>{})}));
+    acts.append(el("button",{class:"copy", text:"작게 (320×520) · 오른쪽 위", onclick:()=>desktop.window.place({anchor:"top_right", margin:20, width:320, height:520}).catch(()=>{})}));
+    acts.append(el("button",{class:"copy", text:"보통 (360×620)", onclick:()=>desktop.window.place({anchor:"top_right", margin:20, width:360, height:620}).catch(()=>{})}));
+    acts.append(el("button",{class:"copy", text:"가늘고 길게 (290×720)", onclick:()=>desktop.window.place({pin:"top_right", width:290, height:720}).catch(()=>{})}));
     acts.append(el("button",{class:"copy", text:"모든 화면에 표시", onclick:()=>desktop.window.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true}).then(()=>showToast("모든 화면에 표시합니다")).catch(e=>showToast("안 됩니다: "+e.message))}));
     if(shortcutsOn) acts.append(el("button",{class:"copy", text:"유령 모드 (클릭 통과, Alt+Shift+G로 해제)", onclick:()=>setGhost(true)}));
     acts.append(el("button",{class:"copy", text:"권한 설정 열기", onclick:()=>desktop.permissions.manage().catch(e=>showToast("안 됩니다: "+e.message))}));
   } else {
     acts.append(el("div",{class:"help", text:"창 고정·단축키·메뉴바는 데스크톱 앱으로 설치했을 때만 켜집니다. Claude 데스크톱 앱에서 이 페이지를 열고 '앱으로 설치'를 누르세요."}));
   }
-  s.append(acts);
+  s.append(acts0); s.append(acts);
   s.append(el("div",{class:"acts"}, el("button",{text:"닫기", onclick:closeSheet})));
 });
+function applyDense(){ document.body.classList.toggle("dense", !!ui.dense); }
 function applyOpacity(){
   document.body.style.background = `rgba(13,17,24,${(ui.opacity/100).toFixed(2)})`;
 }
@@ -895,6 +931,18 @@ document.addEventListener("keydown",(e)=>{
   else if(meta && (e.key==="z"||e.key==="Z")){ if(undoStack.length){ e.preventDefault(); undo(); } }
 });
 $("#btn-done").onclick = ()=>{ ui.showDone=!ui.showDone; saveUi(); render(); };
+$("#btn-focus").onclick = ()=>{ ui.focus=!ui.focus; saveUi(); render(); showToast(ui.focus?"오늘 할 것만 봅니다":"전체를 봅니다"); };
+input.addEventListener("paste",(e)=>{
+  const raw = e.clipboardData ? e.clipboardData.getData("text") : "";
+  const lines = String(raw||"").split(/\r?\n/)
+    .map(x=>x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,"").replace(/^\s*\[[ xX]\]\s*/,"").trim())
+    .filter(Boolean);
+  if(lines.length < 2) return;
+  e.preventDefault();
+  for(const line of lines.slice(0,30)) addFromInput(line);
+  input.value=""; paintPreview();
+  showToast(`${Math.min(lines.length,30)}개 등록했습니다`);
+});
 $("#btn-hide").onclick = ()=>{ if(desktop && desktop.window) desktop.window.hide().catch(()=>{}); else showToast("앱으로 설치하면 숨길 수 있습니다"); };
 
 /* ───────── 아이콘 그리기 ───────── */
@@ -944,10 +992,6 @@ async function applyOverlay(){
     if(a.frame!==false || a.transparent!==true || a.alwaysOnTop!==true){
       const r = await desktop.window.setOptions(WOPTS);
       if(r.applied==="next_open") setBanner("reopen",{title:"앱을 다시 열어 주세요", body:"설치 직후라 창 모양이 다음 실행에 적용됩니다.", action:null});
-    }
-    if(!LS.get(K.placed,false)){
-      await desktop.window.place({anchor:"top_right", margin:22, width:380, height:640});
-      LS.set(K.placed,true);
     }
     desktop.window.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true}).catch(()=>{});
   }catch(e){ if(!String(e.message).startsWith("EPERM")) showToast("창 설정 실패: "+e.message); }
@@ -1024,6 +1068,10 @@ async function bootDesktop(){
   }
   document.body.classList.add("is-app");
   $("#addkbd").textContent = "⌥⇧T";
+  if(!LS.get(K.placed,false)){
+    desktop.window.place({anchor:"top_right", margin:20, width:330, height:560})
+      .then(()=>LS.set(K.placed,true)).catch(()=>{});
+  }
   desktop.app?.dock?.setIcon(drawAppIcon()).catch(()=>{});
   const st = await desktop.permissions.state().catch(()=>null);
   if(!st) return;
@@ -1105,7 +1153,7 @@ setInterval(checkDay, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkDay(); });
 
 /* ───────── 켜기 ───────── */
-paintChips(); applyOpacity(); render();
+paintChips(); applyDense(); applyOpacity(); render();
 setStatus("저장소 연결 중", "");
 bootDb();
 bootDesktop();

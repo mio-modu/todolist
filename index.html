@@ -1009,10 +1009,14 @@ function offerInstall(state){
   else if(state==="installed") setBanner("install",{
     title:"위젯 창에서 열기", body:"설치된 앱에서 열면 플로팅·단축키가 켜집니다.", action:"열기",
     onGo: ()=>{ desktop.install.open ? desktop.install.open().catch(()=>{}) : showToast("앱 목록에서 열어 주세요"); }});
+  else setBanner("install",{
+    title:"설치는 Claude 데스크톱 앱에서",
+    body:"브라우저에는 '앱으로 설치' 메뉴가 없습니다. Claude 데스크톱 앱(claude.ai/download)을 켜고 이 페이지를 열면, 설치 버튼이 바로 여기에 생깁니다.",
+    action:null});
 }
 async function bootDesktop(){
   desktop = await claude.use("desktop").catch(()=>null);
-  if(!desktop) return;
+  if(!desktop){ offerInstall("unavailable"); return; }
   if(!(desktop.window && desktop.permissions)){
     const st = await desktop.install.state().catch(()=>"unavailable");
     offerInstall(st);

@@ -32,6 +32,7 @@
   --lane-must: #ffb454;
   --lane-want: #9fb2ff;
   --lane-goal: #e7a0c4;
+  --wait-c: #c9a3ff;        /* 기다리는 중 — 네 칸 어디에도 안 섞이는 색 */
   --font-ui: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", ui-monospace, monospace;
   --r: 9px;
@@ -230,8 +231,135 @@ body.collapsed .body{display:none}
 .banner .x svg{width:10px;height:10px}
 
 /* ── 팝오버 ── */
+.wtogwrap{margin-top:9px}
+.wtog{
+  font-size:10.5px;padding:5px 11px;border-radius:999px;background:transparent;
+  border:1px solid var(--line);color:var(--muted);
+}
+.wtog[aria-pressed="true"]{
+  color:var(--c);border-color:color-mix(in srgb, var(--c) 55%, transparent);
+  background:color-mix(in srgb, var(--c) 12%, transparent);
+}
+.wset{display:flex;gap:6px;margin-top:7px}
+.wset input{
+  flex:1 1 0;min-width:0;height:28px;padding:0 8px;font-size:11px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:6px;color:var(--ink);
+}
+body.phone .wtog{font-size:12.5px;padding:8px 14px}
+body.phone .wset input{font-size:16px;height:38px}
+
+.row .tag.who{color:var(--wait-c);border-color:color-mix(in srgb, var(--wait-c) 38%, transparent)}
+.row .tag.amt{color:var(--lane-must);border-color:color-mix(in srgb, var(--lane-must) 38%, transparent);font-family:var(--font-mono)}
+
+/* ───────── 기다리는 중 칸 ───────── */
+.wlane{margin-top:11px;padding-bottom:2px}
+.lane-head .wbad{
+  font-size:9.5px;font-weight:600;letter-spacing:.02em;color:var(--danger);
+  border:1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  padding:1px 5px;border-radius:999px;white-space:nowrap;
+}
+.wrow{display:flex;align-items:flex-start;gap:9px;padding:7px 8px 7px 7px;border-radius:7px;position:relative}
+.wrow + .wrow{margin-top:1px}
+.wrow:hover{background:var(--surface-2)}
+.wrow::before{
+  content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;
+  background:var(--wait-c);opacity:.5;
+}
+.wrow.late::before{background:var(--danger);opacity:1}
+.wrow.soon::before{background:var(--lane-must);opacity:.9}
+.wdot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;margin:6px 0 0 4px;background:var(--wait-c);opacity:.55}
+.wrow.late .wdot{background:var(--danger);opacity:1;box-shadow:0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent)}
+.wrow.soon .wdot{background:var(--lane-must);opacity:1}
+.wmid{flex:1 1 auto;min-width:0}
+.wt{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;line-height:1.35}
+.wwho{
+  font-size:11px;font-weight:600;color:var(--wait-c);
+  background:color-mix(in srgb, var(--wait-c) 14%, transparent);
+  padding:1px 5px;border-radius:4px;white-space:nowrap;
+}
+.wlabel{font-size:12.5px;color:var(--ink);word-break:break-word}
+.wamt{
+  font-family:var(--font-mono);font-size:10.5px;color:var(--lane-must);
+  border:1px solid color-mix(in srgb, var(--lane-must) 40%, transparent);
+  padding:0 4px;border-radius:4px;white-space:nowrap;
+}
+.wsub{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;margin-top:2px}
+.wsub > span{font-size:10px;color:var(--muted);white-space:nowrap}
+.wsub .wd{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.wsub .wd.now{color:var(--danger);font-weight:600}
+.wsub .wunder{opacity:.68;max-width:14ch;overflow:hidden;text-overflow:ellipsis}
+.wsub .wping{color:var(--wait-c);opacity:.85}
+.wacts{flex:0 0 auto;display:flex;gap:4px;align-items:center;padding-top:1px}
+.wacts button{
+  font-size:10.5px;font-weight:500;padding:4px 8px;border-radius:6px;white-space:nowrap;
+  border:1px solid var(--line);color:var(--muted);background:transparent;
+}
+.wacts button:hover{color:var(--ink);border-color:var(--muted)}
+.wacts .wgot:hover{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 55%, transparent)}
+.wacts .wchase{color:var(--wait-c);border-color:color-mix(in srgb, var(--wait-c) 40%, transparent)}
+.wacts .wchase:hover{background:color-mix(in srgb, var(--wait-c) 14%, transparent)}
+.wacts .wchase.hot{color:var(--danger);border-color:color-mix(in srgb, var(--danger) 50%, transparent)}
+.wacts .wchase.hot:hover{background:color-mix(in srgb, var(--danger) 14%, transparent)}
+
+/* ───────── 받아내기 판 ───────── */
+.chead{font-size:11px;color:var(--muted);margin-bottom:9px;line-height:1.5}
+.chead b{color:var(--ink);font-weight:600;font-size:12px}
+.cwho{
+  width:100%;height:30px;padding:0 9px;margin-bottom:8px;font-size:11.5px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:6px;color:var(--ink);
+}
+.ckinds{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.ckinds button{font-size:10.5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:transparent}
+.ckinds button[aria-pressed="true"]{
+  color:var(--wait-c);border-color:color-mix(in srgb, var(--wait-c) 55%, transparent);
+  background:color-mix(in srgb, var(--wait-c) 12%, transparent);
+}
+.cdrafts{display:flex;flex-direction:column;gap:7px}
+.ctones{display:flex;flex-wrap:wrap;gap:4px}
+.ctones button{
+  display:inline-flex;align-items:center;gap:4px;font-size:10px;padding:4px 9px;
+  border-radius:6px;border:1px solid var(--line);color:var(--muted);background:transparent;
+}
+.ctones button[aria-pressed="true"]{
+  color:var(--ink);border-color:color-mix(in srgb, var(--wait-c) 60%, transparent);
+  background:color-mix(in srgb, var(--wait-c) 13%, transparent);
+}
+.ctones .dot{width:4px;height:4px;border-radius:50%;background:var(--wait-c);flex:0 0 auto}
+.cwhy{font-size:10px;color:var(--wait-c);opacity:.9;line-height:1.5}
+.ctext{
+  width:100%;resize:vertical;font-family:var(--font-ui);font-size:11.5px;line-height:1.6;
+  color:var(--ink);background:var(--surface-2);border:1px solid var(--line);
+  border-radius:6px;padding:7px 8px;
+}
+.ccopy{margin-top:6px;font-size:10.5px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);color:var(--muted);background:transparent}
+.ccopy:hover{color:var(--ink);border-color:var(--muted)}
+.cai{
+  width:100%;margin-top:9px;font-size:10.5px;padding:6px;border-radius:6px;
+  border:1px dashed color-mix(in srgb, var(--accent2) 45%, transparent);
+  color:var(--accent2);background:transparent;
+}
+.cai:disabled{opacity:.55}
+.cfoot{display:flex;flex-wrap:wrap;gap:5px;margin-top:11px;padding-top:9px;border-top:1px solid var(--line)}
+.cfoot button{font-size:10.5px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);color:var(--muted);background:transparent}
+.cfoot .cdone{flex:1 1 auto;color:var(--wait-c);border-color:color-mix(in srgb, var(--wait-c) 50%, transparent)}
+.cfoot .cdone:hover{background:color-mix(in srgb, var(--wait-c) 14%, transparent)}
+.cfoot .cgot:hover{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 55%, transparent)}
+.cfoot .cstop:hover{color:var(--danger);border-color:color-mix(in srgb, var(--danger) 50%, transparent)}
+
+/* 휴대폰 — 손가락 자리와 줄바꿈 */
+body.phone .wrow{padding:9px 7px;gap:8px}
+body.phone .wlabel{font-size:14px}
+body.phone .wsub > span{font-size:11px}
+body.phone .wacts{flex-direction:column;gap:5px}
+body.phone .wacts button{font-size:11.5px;padding:7px 10px;min-width:62px}
+body.phone .ctext{font-size:16px}          /* iOS 가 화면을 당기지 않게 */
+body.phone .cwho{font-size:16px;height:40px}
+body.phone .ckinds button{font-size:12px;padding:7px 12px}
+body.phone .cfoot button{font-size:12.5px;padding:9px 12px}
+
 .sheet{
   position:fixed;inset:auto 12px 12px 12px;z-index:40;display:none;
+  max-height:calc(100% - 24px);overflow-y:auto;
   background:#131924;border:1px solid var(--line-strong);border-radius:12px;padding:11px;
 }
 .sheet.show{display:block}
@@ -710,7 +838,7 @@ body.phone .wk-dh .d{font-size:13px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v29</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v30</button>
   </footer>
 </div>
 
@@ -857,12 +985,39 @@ function parseInput(raw, fallbackLane){
   const title2 = t.replace(/\s+/g," ").trim().replace(/^[,.;:·\s]+|[,.;:·\s]+$/g,"") || title;
   const cm = title2.match(/(\d{1,3})\s*(개|장|건|곳|명|회|번|쪽|페이지|권|편|컷|세트|벌|통|부|가지)/);
   if(cm && +cm[1] >= 2 && +cm[1] <= 999){ o.target = +cm[1]; o.unit = cm[2]; }
-  if(o.private) return {...o, title: title2};
-  return {...o, title};
+
+  /* ── 기다리는 일 ──
+     "내가 할 것"이 아니라 "남이 주기로 한 것"을 가려낸다.
+     '한테서/에게서/로부터'는 방향이 이미 '나에게로'라 그것만으로 기다리는 일이다.
+     '한테/에게'는 내가 보내는 것일 수도 있어서("김간사에게 문자하기"),
+     기다리는 낱말이 같이 있을 때만 사람 이름을 뽑는 데 쓴다. */
+  const WAITW = /(대기|기다리|기다림|받기로|받아야|회신|답장|답변|입금|송금|승인|결재|서명|검수|납품|회수|피드백|견적서|계약서)/;
+  const FROM  = /(?:^|\s)([^\s]{1,14}?)(?:한테서|에게서|로부터|으로부터)(?=\s|$)/;
+  const TOW   = /(?:^|\s)([^\s]{1,14}?)(?:한테|에게|님께|께)(?=\s|$)/;
+  const fm = title2.match(FROM);
+  if(fm || WAITW.test(title2)){
+    o.wait = true;
+    const pm = fm || title2.match(TOW);
+    if(pm) o.who = pm[1].replace(/님$/,"");
+    /* '한테서/에게서/로부터'는 뜻이 하나뿐이라 제목에서 덜어낸다.
+       줄에 사람 이름이 이미 따로 붙으므로 "박대리한테서 견적서"가 두 번 나온다.
+       남는 말이 너무 짧아지면 그냥 둔다. */
+    if(fm){
+      const rest = title2.replace(fm[0], " ").replace(/\s+/g," ").trim();
+      if(rest.length >= 2) o.wtitle = rest;
+    }
+    const am = title2.match(/([\d][\d,]{0,11})\s*(만원|천원|원|만)(?=\s|$|[,.])/);
+    if(am) o.amt = am[1].replace(/,/g,"") + (am[2]==="만" ? "만원" : am[2]);
+    if(!o.due) o.due = toStr(addDays(new Date(), 7));   /* 안 적었으면 일주일 뒤 */
+  }
+
+  if(o.private) return {...o, title: o.wtitle || title2};
+  return {...o, title: o.wtitle || title};
 }
 function previewOf(p){
   const bits = [];
   bits.push(LANE[p.lane].short);
+  if(p.wait) bits.push(p.who ? `${p.who}에게서 기다림` : "기다림");
   if(p.repeat==="daily") bits.push("매일");
   if(p.repeat==="weekdays") bits.push("평일");
   if(p.repeat==="weekly") bits.push("매주 "+(p.repeatDays||[]).map(d=>WD[d]).join("·"));
@@ -995,6 +1150,7 @@ function addFromInput(raw){
     pri: p.pri || 0, done: false, recent: [], streak: 0,
     target: p.target || 0, count: 0, unit: p.unit || "", log: [], steps: [],
     private: p.private || undefined,
+    wait: p.wait || undefined, who: p.who || undefined, amt: p.amt || undefined,
     source: "widget", order: Date.now(), createdAt: now, updatedAt: now,
   };
   save(t);
@@ -1122,6 +1278,160 @@ const live = (t)=> (t && tasks.get(t.id)) || t;
 
    그리고 기다리는 날짜가 그 **일 전체의 마감**이 된다. 12/15에 도착한다면
    그 일은 12/15 전에는 끝날 수가 없기 때문이다. 앞당기지는 않고 미루기만 한다. */
+/* ───────── 기다리는 일 ─────────────────────────────────────────
+   할 일 목록은 "내가 할 것"만 담는다. 그런데 일이 틀어지는 자리는
+   거의 언제나 "남이 주기로 한 것"이다. 입금, 회신, 승인, 서명, 납품.
+   내 손을 떠났으니 내 할 일이 아니고, 그래서 목록에서 사라지고,
+   사라졌으니 잊는다. 그 칸을 따로 둔다.
+
+   두 군데서 생긴다 — 세부의 `until`(결과 나는 날)과, 일 자체의 `wait`.
+   둘을 한 모양으로 모아서 아래 코드가 한 길로만 다루게 한다. */
+
+function waitOne(t, i){
+  if(i < 0){
+    if(!t.wait || isDone(t)) return null;
+    return {t, i:-1, o:t, label:t.title, under:"", until:t.due||"",
+            who:t.who||"", amt:t.amt||"", kind:t.wkind||"",
+            ping:t.ping||0, pingAt:t.pingAt||""};
+  }
+  const st = (t.steps||[])[i];
+  if(!st || st.done || !st.until) return null;
+  return {t, i, o:st, label:st.t, under:t.title, until:st.until,
+          who:st.who||t.who||"", amt:st.amt||"", kind:st.wkind||"",
+          ping:st.ping||0, pingAt:st.pingAt||""};
+}
+function waitList(){
+  const out = [];
+  for(const t of tasks.values()){
+    if(isDone(t)) continue;
+    const a = waitOne(t, -1); if(a) out.push(a);
+    (t.steps||[]).forEach((_,i)=>{ const b = waitOne(t, i); if(b) out.push(b); });
+  }
+  out.sort((a,b)=>{
+    const x = a.until || "9999-99-99", y = b.until || "9999-99-99";
+    return x===y ? String(a.label).localeCompare(String(b.label)) : (x<y ? -1 : 1);
+  });
+  return out;
+}
+/* 며칠 지났나. 0보다 크면 지난 것이다. */
+const lateDays = (it)=> it.until ? Math.max(0, -dayDiff(it.until, todayStr())) : 0;
+const waitHot  = (it)=> it.until ? dayDiff(it.until, todayStr()) <= 0 : false;
+
+/* 기다리는 일에 손대는 길. 얼린 문서가 들어오므로 **갈아 끼우기만** 한다. */
+function waitPatch(it, fields){
+  const t = live(it.t);
+  const before = thaw(t);
+  if(it.i < 0){ Object.assign(t, fields); }
+  else {
+    t.steps = (t.steps||[]).map((x,j)=> j===it.i ? Object.assign(thaw(x)||{}, fields) : x);
+    syncStepDates(t);
+  }
+  save(t);
+  return before;
+}
+/* 독촉했다고 적는다. 횟수를 올리고, 다음에 다시 볼 날을 잡는다. */
+function markChased(it, pushDays){
+  const n = (it.ping||0) + 1;
+  const next = toStr(addDays(new Date(), Math.max(1, pushDays||3)));
+  const before = waitPatch(it, {ping:n, pingAt: todayStr(), until: it.i<0 ? undefined : next,
+                                due: it.i<0 ? next : undefined});
+  pushUndo(before, `${n}차 독촉: ${it.label}`);
+  showToast(`${n}차 독촉으로 적었습니다 — ${shortDate(next)}에 다시 올라옵니다`);
+}
+/* 받았다. 기다리던 것이 들어왔으니 끝낸다. */
+function markGot(it){
+  if(it.i < 0){
+    const t = live(it.t); const before = thaw(t);
+    t.done = true; t.wait = undefined; save(t);
+    pushUndo(before, "받음: "+it.label);
+  } else {
+    toggleStep(live(it.t), it.i);
+  }
+  showToast("받은 것으로 적었습니다");
+}
+
+/* ── 받아내는 말 ────────────────────────────────────────────────
+   기다리는 일 목록의 값어치는 세어 두는 데 있지 않고 **받아내는** 데 있다.
+   그런데 사람들은 독촉을 못 한다. 뭐라고 쓸지 몰라서 미루고, 미루다 늦는다.
+   그래서 상황과 횟수에 맞는 문장을 미리 만들어 둔다. 복사해서 붙이면 끝이다.
+
+   세 단계로 올린다. 1차는 묻는다. 2차는 날짜를 못 박는다.
+   3차는 회신이 없을 때 내가 뭘 할지 적는다 — 이게 실제로 받아내는 문장이다. */
+
+const CHASE_KINDS = [
+  {id:"ask",  nm:"일반"},
+  {id:"pay",  nm:"입금"},
+  {id:"rep",  nm:"회신·답장"},
+  {id:"ok",   nm:"승인·서명"},
+  {id:"deli", nm:"납품·검수"},
+];
+function guessKind(it){
+  const x = (it.label||"") + " " + (it.under||"");
+  if(/입금|송금|대금|잔금|중도금|결제|정산|세금계산서/.test(x)) return "pay";
+  if(/승인|결재|서명|날인|컨펌|확정/.test(x)) return "ok";
+  if(/납품|검수|납기|배송|출고|샘플|시안/.test(x)) return "deli";
+  if(/회신|답장|답변|피드백|의견|확인/.test(x)) return "rep";
+  return "ask";
+}
+/* 몇 차로 쓸지. 횟수가 먼저고, 없으면 얼마나 지났는지로 고른다. */
+function chaseTone(it){
+  const n = it.ping||0, d = lateDays(it);
+  if(n >= 2 || d >= 8) return 2;
+  if(n >= 1 || d >= 1) return 1;
+  return 0;
+}
+const TONE_NM = ["1차 — 가볍게 묻기", "2차 — 날짜 못 박기", "3차 — 안 오면 어떻게 할지 적기"];
+function whyTone(it, n){
+  const d = lateDays(it), p = it.ping||0;
+  if(n===0) return d ? "아직 하루 지났습니다. 가볍게 묻는 편이 낫습니다." : "기한 전입니다. 확인만 해 둡니다.";
+  if(n===1) return p ? `이미 ${p}번 물었습니다. 이번엔 날짜를 못 박습니다.`
+                     : `${d}일 지났습니다. 날짜를 못 박을 때입니다.`;
+  return p >= 2 ? `${p}번 물었는데 안 왔습니다. 안 오면 내가 뭘 할지 적어야 움직입니다.`
+                : `${d}일 지났습니다. 안 오면 내가 뭘 할지 적어야 움직입니다.`;
+}
+
+function chaseDrafts(it, kind){
+  const who  = it.who ? it.who + "님" : "안녕하세요";
+  const w    = it.who ? it.who + "님" : "";
+  const what = String(it.label||"이 건").replace(/\s+/g," ").trim();
+  const d    = lateDays(it);
+  const n    = (it.ping||0) + 1;
+  const amt  = it.amt ? ` ${it.amt}` : "";
+  const by   = shortDate(toStr(addDays(new Date(), 3)));   /* 못 박을 날짜 */
+  const was  = it.until ? shortDate(it.until) : "";
+  const T = {
+    ask: [
+      `${who}. ${what} 건 어떻게 진행되고 있는지 여쭤봅니다. 혹시 ${by}쯤 받아볼 수 있을까요? 일정 잡는 데 참고하려고 합니다.`,
+      `${w}, ${what} 건 다시 여쭙습니다. 이쪽 일정상 ${by}까지는 확인이 필요합니다. 어려우시면 가능한 날짜만이라도 알려주시면 그에 맞춰 조정하겠습니다.`,
+      `${w}, ${what} 건으로 ${n}번째 연락드립니다. ${by}까지 회신이 없으면 보류로 두고 다음 건부터 진행하겠습니다. 확인 부탁드립니다.`,
+    ],
+    pay: [
+      `${who}. ${what} 건 대금${amt} 입금 예정일이 ${was}로 알고 있는데, 혹시 처리 일정 확인해 주실 수 있을까요?`,
+      `${w}, ${what} 건 대금${amt} 입금이 ${d}일째 확인되지 않고 있습니다. ${by}까지 처리 가능하신지 알려주시면 일정을 맞추겠습니다.`,
+      `${w}, ${what} 건 대금${amt}이 예정일 ${was}로부터 ${d}일 지났습니다. ${by}까지 입금이나 처리 일정 회신이 없으면 별도로 정식 안내드리겠습니다. 확인 부탁드립니다.`,
+    ],
+    rep: [
+      `${who}. 지난번 보내드린 ${what} 건 확인하셨을까요? 회신 주시면 바로 이어서 진행하겠습니다.`,
+      `${w}, ${what} 건 회신을 ${d}일째 기다리고 있습니다. ${by}까지 답을 못 받으면 제 판단으로 진행하겠습니다. 의견 있으시면 그 전에 알려주세요.`,
+      `${w}, ${what} 건 ${n}차 요청입니다. ${by}까지 회신이 없으면 마지막으로 확인된 내용으로 확정하고 넘어가겠습니다.`,
+    ],
+    ok: [
+      `${who}. ${what} 건 승인 절차가 어디까지 진행됐는지 확인 부탁드립니다.`,
+      `${w}, ${what} 건 승인이 ${d}일째 지연되면서 뒷단 일정이 같이 밀리고 있습니다. ${by}까지 결론 부탁드립니다.`,
+      `${w}, ${what} 건 승인 ${n}차 요청입니다. ${by}까지 결론이 없으면 현재 상태 그대로 보고하고 진행하겠습니다.`,
+    ],
+    deli: [
+      `${who}. ${what} 건 납기가 ${was}인데 진행 상황 공유 부탁드립니다.`,
+      `${w}, ${what} 건 납기 ${was}가 ${d}일 지났습니다. 지연 사유와 예상 완료일을 ${by}까지 알려주시면 일정을 다시 잡겠습니다.`,
+      `${w}, ${what} 건 납기 ${d}일 초과입니다. ${by}까지 완료되지 않으면 대안을 찾아야 합니다. 가능 여부만이라도 회신 부탁드립니다.`,
+    ],
+  };
+  const arr = (T[kind] || T.ask).map(x=>x.replace(/^,\s*/,"").replace(/\s+/g," ").trim());
+  const short = it.who ? `${it.who}님, ${what} 건 어떻게 될까요? 확인 부탁드립니다 🙏`
+                       : `${what} 건 어떻게 될까요? 확인 부탁드립니다 🙏`;
+  return {arr, short};
+}
+
 const waitingSteps = (t)=> (t.steps||[]).filter(x=>!x.done && x.until);
 function lastUntil(t){
   const u = waitingSteps(t).map(x=>x.until).sort();
@@ -1269,6 +1579,8 @@ function inFocus(t){
 }
 function tagsOf(t){
   const out = [];
+  if(t.who) out.push([t.who+"에게서", "who"]);   /* 제목에서 덜어낸 이름을 여기 둔다 */
+  if(t.amt) out.push([t.amt, "amt"]);
   if(t.lane==="routine"){
     if(t.repeat==="daily") out.push(["매일",""]);
     else if(t.repeat==="weekdays") out.push(["평일",""]);
@@ -1494,9 +1806,192 @@ function stepList(t){
   return box;
 }
 
+/* ───────── 기다리는 중 칸 ─────────
+   네 칸 위에 세운다. 다른 칸과 달리 **보기**다 — 세부와 일에 흩어져 있는
+   기다리는 것을 한자리에 모을 뿐, 데이터를 따로 두지 않는다.
+   그래서 여기서 받았다고 누르면 원래 자리의 세부도 같이 끝난다. */
+const wsafe = (it, x)=> masked(it.t) ? "가린 항목" : String(x||"");
+
+function waitBox(){
+  const list = waitList();
+  /* 비면 칸을 접는다. 다만 한 번도 안 써 본 사람에게는 빈 채로 보여 줘서
+     이런 칸이 있다는 걸 알린다. 한 번 쓰고 나면 다시 안 보인다. */
+  if(list.length) LS.set("ttw.waitseen.v1", true);
+  if(!list.length && LS.get("ttw.waitseen.v1", false)) return null;
+  const late = list.filter(it=>lateDays(it) > 0).length;
+  const closed = !!ui.collapsed.__wait;
+  const box = el("div",{class:"lane wlane"+(closed?" closed":""), style:"--c:var(--wait-c)"});
+  box.append(el("button",{class:"lane-head", onclick:()=>{ ui.collapsed.__wait = !closed; saveUi(); render(); }},
+    el("span",{class:"bar"}),
+    el("span",{class:"nm", text:"기다리는 중"}),
+    el("span",{class:"ct", text:String(list.length)}),
+    late ? el("span",{class:"wbad", text:`${late} 지남`}) : el("span",{class:"sp"}),
+    el("span",{class:"sp"}),
+    el("span",{class:"tw", html:ICON.tw}),
+  ));
+  const rows = el("div",{class:"rows"});
+  if(!list.length){
+    rows.append(el("div",{class:"empty", text:"내 손을 떠난 일이 여기 모입니다. 예: 김대리한테서 견적서 금요일 / 중도금 입금 대기 300만원"}));
+  }
+  for(const it of list) rows.append(waitRow(it));
+  box.append(rows);
+  return box;
+}
+function waitRow(it){
+  const d  = it.until ? dayDiff(it.until, todayStr()) : null;
+  const lv = d===null ? "none" : d < 0 ? "late" : d <= 1 ? "soon" : "ok";
+  const row = el("div",{class:"wrow "+lv});
+
+  row.append(el("span",{class:"wdot", title: lv==="late" ? `${-d}일 지남` : lv==="soon" ? "곧" : "아직"}));
+
+  const mid = el("div",{class:"wmid"});
+  const line = el("div",{class:"wt"});
+  if(it.who) line.append(el("b",{class:"wwho", text:it.who}));
+  line.append(el("span",{class:"wlabel", text: wsafe(it, it.label)}));
+  if(it.amt) line.append(el("span",{class:"wamt", text:it.amt}));
+  mid.append(line);
+
+  const sub = el("div",{class:"wsub"});
+  sub.append(el("span",{class:"wd"+(lv==="late"?" now":""), text: it.until ? (d<0 ? `${-d}일 지남` : dueLabel(it.until)) : "날짜 없음"}));
+  if(it.under) sub.append(el("span",{class:"wunder", text: wsafe(it, it.under)}));
+  if(it.ping) sub.append(el("span",{class:"wping", text:`독촉 ${it.ping}회${it.pingAt?" · "+shortDate(it.pingAt):""}`}));
+  mid.append(sub);
+  row.append(mid);
+
+  const acts = el("div",{class:"wacts"});
+  acts.append(el("button",{type:"button", class:"wgot", title:"기다리던 것이 들어왔습니다", text:"받았음",
+    onclick:(e)=>{ e.stopPropagation(); markGot(it); }}));
+  acts.append(el("button",{type:"button", class:"wchase"+(lv==="late"?" hot":""), title:"받아낼 말 만들기",
+    text: it.ping ? `독촉 ${it.ping+1}차` : "독촉",
+    onclick:(e)=>{ e.stopPropagation(); openChase(it); }}));
+  row.append(acts);
+  return row;
+}
+
+/* ── 받아내기 판 ──
+   목록만 있으면 세어 두기만 하고 끝난다. 받아내려면 말을 해야 하는데,
+   사람들은 뭐라고 쓸지 몰라서 미룬다. 그래서 바로 복사할 말을 만들어 준다. */
+let chaseKind = "";
+function openChase(it0){
+  const key = "chase:"+it0.t.id+":"+it0.i;
+  openSheet(key,(sh)=>{
+    const it = waitOne(live(it0.t), it0.i) || it0;
+    chaseKind = chaseKind && sheetKind===key ? chaseKind : guessKind(it);
+    const d = lateDays(it);
+    sh.append(el("h3",{text:"받아내기"}));
+    sh.append(el("div",{class:"chead"},
+      el("b",{text: (it.who ? it.who+"님에게서 " : "") + wsafe(it, it.label)}),
+      el("span",{text: d>0 ? ` · ${d}일 지남` : it.until ? ` · ${dueLabel(it.until)}` : ""}),
+      it.ping ? el("span",{text:` · 이미 ${it.ping}번 독촉함`}) : el("span",{})));
+
+    /* 누구한테 받는 것인지 아직 안 적었으면 여기서 적게 한다 */
+    const whoIn = el("input",{type:"text", class:"cwho", value:it.who||"", placeholder:"누구에게서 (예: 김대리)"});
+    whoIn.onchange = ()=>{ waitPatch(it, {who: whoIn.value.trim() || undefined});
+                           sheetKind = null; openChase(it0); };
+    sh.append(whoIn);
+
+    const kinds = el("div",{class:"ckinds"}, CHASE_KINDS.map(k=>el("button",{type:"button", text:k.nm,
+      "aria-pressed": chaseKind===k.id ? "true":"false",
+      onclick:()=>{ chaseKind = k.id; sheetKind = null; openChase(it0); }})));
+    sh.append(kinds);
+
+    /* 세 단계를 한꺼번에 펼치면 판이 화면을 다 먹는다. 고르는 칸을 두고
+       한 번에 하나만 보여 준다. 지금 상황에 맞는 것이 미리 골라져 있다. */
+    const wrap = el("div",{class:"cdrafts"});
+    let tone = chaseTone(it), pack = null;
+    const paint = (arr, short)=>{
+      pack = {arr, short};
+      wrap.innerHTML = "";
+      const best = chaseTone(it);
+      const names = ["1차 가볍게", "2차 날짜 못 박기", "3차 안 오면 어떻게 할지", "한 줄"];
+      const pills = el("div",{class:"ctones"});
+      names.forEach((nm,i)=>pills.append(el("button",{type:"button", text:nm,
+        "aria-pressed": tone===i ? "true":"false",
+        title: i===best ? "지금 상황에 맞는 것" : "",
+        onclick:()=>{ tone = i; paint(pack.arr, pack.short); }},
+        i===best ? el("i",{class:"dot"}) : null)));
+      wrap.append(pills);
+      if(tone === best) wrap.append(el("div",{class:"cwhy", text: whyTone(it, best)}));
+      const ta = el("textarea",{class:"ctext", rows: tone===3 ? "2" : "3"});
+      ta.value = tone===3 ? short : (arr[tone] || arr[0]);
+      wrap.append(ta);
+      const cb = el("button",{type:"button", class:"ccopy", text:"복사"});
+      cb.onclick = async()=>{ await copyOut(ta.value); cb.textContent = "복사했습니다";
+                              setTimeout(()=>{ cb.textContent = "복사"; }, 1600); };
+      wrap.append(cb);
+    };
+    const base = chaseDrafts(it, chaseKind);
+    paint(base.arr, base.short);
+    sh.append(wrap);
+
+    if(sample){
+      const AI = "Claude에게 이 건에 맞게 다시 써 달라기";
+      const ab = el("button",{type:"button", class:"cai", text:AI});
+      ab.onclick = async()=>{
+        ab.disabled = true; ab.textContent = "쓰는 중…";
+        const got = await aiChase(it, chaseKind);
+        ab.disabled = false; ab.textContent = AI;
+        if(got) paint(got.arr, got.short || base.short);
+      };
+      sh.append(ab);
+    }
+
+    const foot = el("div",{class:"cfoot"});
+    foot.append(el("button",{type:"button", class:"cdone", text:"보냈음 — 독촉으로 적기",
+      onclick:()=>{ markChased(it, 3); closeSheet(); }}));
+    foot.append(el("button",{type:"button", class:"cgot", text:"받았음",
+      onclick:()=>{ markGot(it); closeSheet(); }}));
+    foot.append(el("button",{type:"button", class:"cstop", text:"기다림 해제",
+      onclick:()=>{ if(it.i<0) waitPatch(it,{wait:undefined}); else waitPatch(it,{until:undefined});
+                    showToast("기다리는 목록에서 뺐습니다"); closeSheet(); }}));
+    sh.append(foot);
+  });
+}
+async function copyOut(txt){
+  try{ await navigator.clipboard.writeText(txt); }
+  catch(_){ try{ const a=document.createElement("textarea"); a.value=txt; document.body.append(a);
+                 a.select(); document.execCommand("copy"); a.remove(); }catch(__){} }
+}
+/* 틀로 만든 말이 어색할 때. 이 건의 실제 문구를 주고 다시 쓰게 한다. */
+async function aiChase(it, kind){
+  if(!sample) return null;
+  const prompt = [
+    "너는 한국에서 일하는 사람이 보낼 독촉 메시지를 쓴다. 공손하되 물러서지 않는 말투로 쓴다.",
+    "",
+    "기다리는 것: " + JSON.stringify(it.label),
+    it.under ? "큰 일: " + JSON.stringify(it.under) : "",
+    "상대: " + (it.who || "(모름)"),
+    "약속한 날: " + (it.until || "(없음)") + " / 오늘: " + todayStr() + (lateDays(it) ? ` (${lateDays(it)}일 지남)` : ""),
+    "이미 독촉한 횟수: " + (it.ping||0),
+    it.amt ? "금액: " + it.amt : "",
+    "종류: " + (CHASE_KINDS.find(k=>k.id===kind)||{nm:"일반"}).nm,
+    "",
+    '답 형식(이 JSON 하나만): {"a":"1차 가볍게 묻는 말","b":"2차 날짜를 못 박는 말","c":"3차 회신이 없으면 어떻게 할지 적는 말","short":"카톡으로 보낼 한 줄"}',
+    "",
+    "규칙:",
+    "- 존댓말. 비난하지 않는다. 상대를 몰아붙이는 표현은 쓰지 않는다.",
+    "- 3차에는 '언제까지 회신이 없으면 내가 무엇을 하겠다'를 반드시 한 문장 넣는다. 이게 실제로 받아내는 문장이다.",
+    "- 각 메시지는 두세 문장. 인사와 서명은 넣지 않는다.",
+    "- 지어낸 사실(금액, 계약 조건, 날짜)을 넣지 않는다. 위에 준 것만 쓴다.",
+    "- JSON 외에는 아무 말도 쓰지 않는다.",
+  ].filter(Boolean).join("\n");
+  try{
+    const r = await sample.json(prompt, {modelTier:"quick", cache:false});
+    const arr = [r&&r.a, r&&r.b, r&&r.c].map(x=>String(x||"").trim()).filter(Boolean);
+    if(arr.length !== 3) throw new Error("모양이 안 맞음");
+    return {arr, short: String((r&&r.short)||"").trim()};
+  }catch(e){
+    const code = (e && e.code) || "";
+    if(code==="rate_limited") showToast("Claude 호출이 몰렸습니다 — 잠시 뒤 다시");
+    else if(code==="not_granted" || code==="sampling_disabled"){ sample = null; showToast("Claude에게 맡기기가 꺼져 있습니다"); }
+    else showToast("다시 쓰지 못했습니다 — 아래 틀을 고쳐서 쓰세요");
+    return null;
+  }
+}
+
 const HINTS = {
   routine:"매일 하는 일을 적으면 연속 며칠인지 세어 줍니다. 예: 매일 9시 생성 샘플 5장 확인",
-  must:"기한이 있는 일. 예: 금요일 정산 / 내일 15시 미팅 자료",
+  must:"기한이 있는 일. 예: 금요일 정산 / 내일 15시 미팅 자료. 남이 주기로 한 것은 '박대리한테서 견적서 금요일'처럼 적으면 맨 위 기다리는 칸으로 갑니다.",
   want:"급하지 않지만 하고 싶은 일을 쌓아 두는 칸입니다.",
   goal:"이번 분기에 이뤄야 하는 것. 하나씩만 올려 두는 게 낫습니다.",
 };
@@ -1566,8 +2061,11 @@ function render(force){
   eye.title = reveal ? "지금 보이는 중 — 눌러서 가리기" : "가린 항목 잠깐 보기 (45초)";
 
   lanesBox.innerHTML = "";
+  try{ const wl = waitBox(); if(wl) lanesBox.append(wl); }catch(e){ noteCrash("기다리는 칸", e); }
   for(const lane of LANES){
-    const all = sortedOf(lane.id).filter(inFocus);
+    /* 일 자체가 기다리는 중이면 맨 위 '기다리는 중' 칸에만 둔다.
+       같은 줄을 두 군데 보여 줄 까닭이 없고, 그건 내가 할 일도 아니다. */
+    const all = sortedOf(lane.id).filter(inFocus).filter(t=>!t.wait);
     if(!all.length && ui.focus) continue;
     const open = all.filter(t=>!isDone(t));
     const shut = all.filter(t=>isDone(t));
@@ -1918,7 +2416,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v29 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v30 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -2043,6 +2541,22 @@ function openRowSheet(t){
       onclick:(e)=>{ [...e.currentTarget.parentNode.children].forEach(b=>b.setAttribute("aria-pressed","false")); e.currentTarget.setAttribute("aria-pressed","true"); }})));
     s.append(picks);
 
+    /* 기다리는 중 — 내 손을 떠난 일로 표시한다. 켜면 기한이 그대로
+       '언제까지 받기로 했는지'가 되고, 맨 위 칸에 올라온다. */
+    const wOn  = el("button",{type:"button", class:"wtog", text:"기다리는 중",
+      "aria-pressed": t.wait ? "true":"false", style:"--c:var(--wait-c)"});
+    const wWho = el("input",{type:"text", value:t.who||"", placeholder:"누구에게서 (예: 김대리)"});
+    const wAmt = el("input",{type:"text", value:t.amt||"", placeholder:"금액(선택)", maxlength:"14"});
+    const wRow = el("div",{class:"wset"}, wWho, wAmt);
+    wRow.style.display = t.wait ? "flex" : "none";
+    wOn.onclick = ()=>{
+      const on = wOn.getAttribute("aria-pressed")!=="true";
+      wOn.setAttribute("aria-pressed", on?"true":"false");
+      wRow.style.display = on ? "flex" : "none";
+      if(on && !due.value) due.value = toStr(addDays(new Date(), 7));
+    };
+    s.append(el("div",{class:"wtogwrap"}, wOn), wRow);
+
     // 세부목록 — 저장을 눌러야 반영된다
     let draft = (t.steps||[]).map(x=>({t:x.t, done:!!x.done}));
     const sbox = el("div",{class:"steps"});
@@ -2078,6 +2592,9 @@ function openRowSheet(t){
         t.title = title.value.trim() || t.title;
         t.note = note.value.trim() || null;
         t.due = due.value || null;
+        t.wait = wOn.getAttribute("aria-pressed")==="true" ? true : undefined;
+        t.who  = t.wait ? (wWho.value.trim() || undefined) : undefined;
+        t.amt  = t.wait ? (wAmt.value.trim() || undefined) : undefined;
         t.repeat = rep.value || null;
         t.repeatDays = rep.value==="weekly" ? [...days.children].map((b,i)=>b.getAttribute("aria-pressed")==="true"?i:-1).filter(i=>i>=0) : null;
         t.remindAt = time.value ? `${t.due||todayStr()}T${time.value}` : null;

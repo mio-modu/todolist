@@ -71,6 +71,7 @@ mcp__claude-artifacts__db_write
 | `unit` | `target` 이 있을 때 "개" "장" "건" 등. 아니면 `""` |
 | `log` | 개수 칸의 기록 `[{t:"무엇을",at:"<ISO>"}]`. 길이는 `count` 와 같다. 아니면 `[]` |
 | `steps` | 파생된 일이 분명할 때 `[{t:"...",done:false}]`. 아니면 `[]` |
+| `private` | 가려야 할 일이면 `true`. 아니면 넣지 않는다 |
 | `order` | 밀리초 타임스탬프 |
 | `source` | **반드시 `"claude"`** |
 | `createdAt` `updatedAt` | ISO 문자열 |
@@ -122,6 +123,10 @@ mcp__claude-artifacts__db_write
 (`op:"merge"`, `ifVersion`). `count >= target` 이 되면 `done:true` 도 같이 넣는다.
 
 **개수의 기록.** "위시켓 5개 소화" 처럼 같은 일을 N번 할 때, 하나를 할 때마다
+**가려야 할 일.** 끝에 "비공개"가 붙거나, 남이 보면 곤란한 일(병원, 상담,
+사람 이름이 든 일, 돈 이야기)이면 `private:true` 를 넣는다. 짐작이 서지 않으면
+넣지 않는다. 가린 일의 제목은 다음 요약에 올리지 않는다.
+
 **무엇을 했는지**가 남아야 한다. `log` 가 그 자리다.
 
 - "위시켓 쇼핑몰 랜딩 지원했어" → `count` 를 1 올리고 `log` 의 그 자리에 제목을 적는다

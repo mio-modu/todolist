@@ -303,6 +303,23 @@ body.collapsed .body{display:none}
 .preview b.danger{color:var(--danger)}
 
 /* 촘촘 모드 — 같은 정보를 더 작은 면적에 */
+/* ── 가린 항목 ── */
+.iconbtn .slash{opacity:0;transition:opacity .12s}
+.iconbtn.hid .slash{opacity:.9}
+.iconbtn#btn-eye[hidden]{display:none}
+.row.hidden .mid{min-height:19px}
+.hid-t{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12.6px;color:var(--muted);opacity:.62;letter-spacing:.06em;
+  padding:1px 7px;border-radius:5px;border:1px dashed var(--line-strong);
+  background:repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 5px, transparent 5px 10px);
+}
+.hid-t:hover{color:var(--ink);opacity:.95;border-color:var(--accent)}
+.row.hidden{opacity:.9}
+.row.is-private > .box{box-shadow:0 0 0 1px rgba(255,180,84,.3)}
+.wk-item.hidden .hid-t{font-size:11.5px;padding:0 6px}
+.wk-item.hidden{opacity:.8}
+
 /* ── 개수 칸 · 세부목록 ── */
 .cnt{
   display:inline-flex;align-items:center;height:19px;border:1px solid var(--line);
@@ -342,7 +359,14 @@ body.dense .gauge{height:5px;margin:4px 0 1px}
 .step:hover{background:var(--surface-2)}
 .step:hover .sx{opacity:.7}
 .step .sbox{flex:0 0 auto;width:12px;height:12px;margin-top:3px;border:1.4px solid var(--line-strong);
-  border-radius:3.5px;display:grid;place-items:center;color:transparent}
+  border-radius:3.5px;display:grid;place-items:center;color:transparent;cursor:pointer;position:relative}
+/* 보이는 네모는 12px 그대로 두고, 누를 자리만 사방 7px 넓힌다 */
+.step .sbox::after{content:"";position:absolute;inset:-7px}
+.step .sbox:hover{border-color:var(--accent2)}
+.step.done .sbox:hover{opacity:.75}
+.step .sx{cursor:pointer}
+.step .sx::after{content:"";position:absolute;inset:-5px}
+.step .sx{position:relative}
 .step .sbox svg{width:8px;height:8px;display:block}
 .step.done .sbox{background:var(--accent2);border-color:var(--accent2);color:#0d1118}
 .step .st{flex:1;min-width:0;font-size:12.2px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
@@ -459,6 +483,9 @@ body.dense .today,body.dense .left-count{font-size:11px}
     <span class="today" id="today">—</span>
     <span class="left-count" id="leftcount"></span>
     <span class="sp"></span>
+    <button class="iconbtn hid" id="btn-eye" title="가린 항목 잠깐 보기" aria-pressed="false" hidden>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.4 8S3.9 3.6 8 3.6 14.6 8 14.6 8 12.1 12.4 8 12.4 1.4 8 1.4 8z"/><circle cx="8" cy="8" r="1.9"/><path class="slash" d="M2.6 13.4L13.4 2.6"/></svg>
+    </button>
     <button class="iconbtn" id="btn-focus" title="오늘 할 것만 보기" aria-pressed="false">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="1.9" fill="currentColor" stroke="none"/></svg>
     </button>
@@ -572,6 +599,7 @@ const FICO = {
 FICO.purge = FICO.del; FICO.unpin = FICO.pin; FICO.cleardate = FICO.date;
 FICO.steps = FICO.move; FICO.count = FICO.done;
 FICO.settarget = FICO.move; FICO.cleartarget = FICO.del;
+FICO.hide = FICO.pin; FICO.unhide = FICO.undone;
 const ICON = {
   check:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.4l3.3 3.3L13 4.4"/></svg>',
   dots:'<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3.4" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="8" cy="12.6" r="1.25"/></svg>',
@@ -666,9 +694,13 @@ function parseInput(raw, fallbackLane){
   t = t.replace(/\s+([,.;:、·])(?=\s|$)/g, "")      // 낱말이 빠져 홀로 남은 부호
        .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, " ");  // 빈 괄호
   const title = t.replace(/\s+/g," ").trim().replace(/^[,.;:·\s]+|[,.;:·\s]+$/g,"") || String(raw).trim();
+  if(/(?:^|\s)비공개(?:\s|$)/.test(" "+title+" ")) o.private = true;
   // "위시켓 5개 소화" 처럼 세어야 하는 일이면 개수 칸을 둔다
-  const cm = title.match(/(\d{1,3})\s*(개|장|건|곳|명|회|번|쪽|페이지|권|편|컷|세트|벌|통|부|가지)/);
+  if(o.private) t = t.replace(/(?:^|\s)비공개(?=\s|$)/g," ");
+  const title2 = t.replace(/\s+/g," ").trim().replace(/^[,.;:·\s]+|[,.;:·\s]+$/g,"") || title;
+  const cm = title2.match(/(\d{1,3})\s*(개|장|건|곳|명|회|번|쪽|페이지|권|편|컷|세트|벌|통|부|가지)/);
   if(cm && +cm[1] >= 2 && +cm[1] <= 999){ o.target = +cm[1]; o.unit = cm[2]; }
+  if(o.private) return {...o, title: title2};
   return {...o, title};
 }
 function previewOf(p){
@@ -681,6 +713,7 @@ function previewOf(p){
   if(p.time) bits.push(p.time+" 알림");
   if(p.pri) bits.push("!".repeat(p.pri));
   if(p.target) bits.push(`${p.target}${p.unit||""} 칸`);
+  if(p.private) bits.push("가림");
   return bits;
 }
 function dueLabel(due){
@@ -770,6 +803,7 @@ function addFromInput(raw){
     remindAt: p.time ? `${p.due||todayStr()}T${p.time}` : null,
     pri: p.pri || 0, done: false, recent: [], streak: 0,
     target: p.target || 0, count: 0, unit: p.unit || "", log: [], steps: [],
+    private: p.private || undefined,
     source: "widget", order: Date.now(), createdAt: now, updatedAt: now,
   };
   save(t);
@@ -780,6 +814,43 @@ function addFromInput(raw){
 /* ───────── 진척: 개수 칸과 세부목록 ─────────
    세부목록이 있으면 그것이 진척이고, 없고 개수 칸만 있으면 개수가 진척이다.
    둘 중 하나가 꽉 차면 그 일은 끝난 것으로 본다. 반대도 같다. */
+/* ───────── 가리기 ─────────
+   어깨 너머로 보는 눈을 막는 장치다. 자물쇠가 아니다. 제목은 저장소에
+   그대로 들어 있고, 팀장님 Claude 계정으로 들어온 사람은 읽을 수 있다.
+   reveal 은 절대 저장하지 않는다. 창을 다시 열면 늘 가려진 채로 시작한다. */
+let reveal = false, revealTimer = null;
+const peeked = new Set();
+const peekTimers = new Map();
+const hasPrivate = ()=> [...tasks.values()].some(t=>t.private);
+const masked = (t)=> !!t.private && !reveal && !peeked.has(t.id);
+
+function setReveal(on, secs){
+  reveal = !!on;
+  clearTimeout(revealTimer);
+  if(reveal) revealTimer = setTimeout(()=>{ reveal = false; render(); }, (secs||45)*1000);
+  else { peeked.clear(); for(const h of peekTimers.values()) clearTimeout(h); peekTimers.clear(); }
+  render();
+}
+function peek(id, secs){
+  peeked.add(id);
+  clearTimeout(peekTimers.get(id));
+  peekTimers.set(id, setTimeout(()=>{ peeked.delete(id); peekTimers.delete(id); render(); }, (secs||12)*1000));
+  render();
+}
+function setPrivate(t, want){
+  if(!!t.private === !!want) return false;
+  t.private = !!want;
+  if(!t.private) delete t.private;
+  peeked.delete(t.id);
+  save(t);
+  return true;
+}
+function hideAll(){                       // 누가 다가올 때 한 번에
+  reveal = false; clearTimeout(revealTimer);
+  peeked.clear(); for(const h of peekTimers.values()) clearTimeout(h); peekTimers.clear();
+  if(!collapsed) setCollapsed(true); else render();
+}
+
 function progressOf(t){
   if(t.lane==="routine") return null;
   if(t.steps && t.steps.length) return {kind:"steps", done:t.steps.filter(x=>x.done).length, total:t.steps.length, unit:""};
@@ -976,6 +1047,16 @@ function rowOf(t){
   if(t.lane!=="routine") makeDraggable(row, t);
   if(t.pinned) row.append(el("span",{class:"pin"}));
   row.append(el("button",{class:"box", "aria-pressed":done?"true":"false", "aria-label":done?"되살리기":"끝내기", html:ICON.check, onclick:()=>toggle(t)}));
+  if(masked(t)){
+    row.classList.add("hidden");
+    const mid0 = el("div",{class:"mid"});
+    mid0.append(el("button",{class:"t hid-t", type:"button", text:"가린 항목 — 눌러서 잠깐 보기",
+      "aria-label":"가린 항목 보기", onclick:()=>peek(t.id)}));
+    row.append(mid0);
+    row.append(el("button",{class:"more", "aria-label":"더보기", html:ICON.dots, onclick:(e)=>openRowSheet(t, e)}));
+    return row;
+  }
+  if(t.private) row.classList.add("is-private");
   const mid = el("div",{class:"mid"});
   const title = el("span",{class:"t", text:t.title, title:"두 번 누르면 고치기", ondblclick:(e)=>inlineEdit(e.currentTarget, t)});
   mid.append(title);
@@ -1145,6 +1226,13 @@ function render(){
   $("#btn-done").classList.toggle("on", ui.showDone);
   $("#btn-focus").setAttribute("aria-pressed", ui.focus?"true":"false");
   $("#btn-focus").classList.toggle("on", ui.focus);
+  const anyPriv = hasPrivate();
+  const eye = $("#btn-eye");
+  eye.hidden = !anyPriv;
+  eye.classList.toggle("on", reveal);
+  eye.classList.toggle("hid", !reveal);
+  eye.setAttribute("aria-pressed", reveal?"true":"false");
+  eye.title = reveal ? "지금 보이는 중 — 눌러서 가리기" : "가린 항목 잠깐 보기 (45초)";
 
   lanesBox.innerHTML = "";
   for(const lane of LANES){
@@ -1197,8 +1285,19 @@ function setDue(t, ymd){
   pushUndo(before, ymd ? dueLabel(ymd)+"로 옮김" : "날짜 뗌");
 }
 
+/* 줄 전체가 draggable 이라 그 안의 작은 단추 위에서 손이 1px만 움직여도
+   클릭 대신 끌기가 시작됐다. 12px짜리 세부 체크박스는 사실상 안 눌렸다.
+   단추/입력칸에 손을 대는 동안만 끌기를 꺼 둔다. */
+const NODRAG = "button, input, textarea, select, .gauge, [contenteditable]";
 function makeDraggable(node, t){
   node.setAttribute("draggable","true");
+  node.addEventListener("pointerdown",(e)=>{
+    if(e.target.closest && e.target.closest(NODRAG)) node.setAttribute("draggable","false");
+  });
+  const back = ()=> node.setAttribute("draggable","true");
+  node.addEventListener("pointerup", back);
+  node.addEventListener("pointercancel", back);
+  node.addEventListener("mouseleave", back);
   node.addEventListener("dragstart",(e)=>{
     dragId = t.id;
     node.classList.add("dragging");
@@ -1230,6 +1329,11 @@ function wkItem(t, withDate){
     title:(withDate?dueLabel(t.due)+" · ":"")+t.title+" — 끌어서 날짜 바꾸기"});
   n.append(el("button",{class:"bx", "aria-label":t.done?"되살리기":"끝내기", html:ICON.check,
     onclick:(e)=>{ e.stopPropagation(); toggle(t); }}));
+  if(masked(t)){
+    n.classList.add("hidden");
+    n.append(el("button",{class:"t hid-t", type:"button", text:"가린 항목", onclick:(e)=>{ e.stopPropagation(); peek(t.id); }}));
+    return n;
+  }
   n.append(el("span",{class:"t", text:(withDate ? dueLabel(t.due)+" · " : "")+t.title}));
   const pr = progressOf(t);
   if(pr){
@@ -1451,6 +1555,11 @@ function openRowSheet(t){
         save(t); closeSheet();
       }}),
       el("button",{text:t.pinned?"고정 해제":"고정", onclick:()=>{ t.pinned=!t.pinned; save(t); closeSheet(); }}),
+      el("button",{text:t.private?"가리기 해제":"가리기", title:"어깨 너머로 보는 눈만 막습니다", onclick:()=>{
+        const before = JSON.parse(JSON.stringify(t));
+        if(setPrivate(t, !t.private)) pushUndo(before, t.private?"가림":"가리기 해제");
+        closeSheet();
+      }}),
       el("button",{class:"del", text:"삭제", onclick:()=>{
         const before = JSON.parse(JSON.stringify(t));
         remove(t.id); closeSheet(); pushUndo(before,"삭제");
@@ -1467,6 +1576,9 @@ const CMDS = [
   {k:"pin",    re:/\s*(?:고정해줘|고정|핀\s*꽂아줘|핀)\s*$/,                                 verb:"고정"},
   {k:"undone", re:/\s*(?:안\s*했어|안했어|되돌려줘|되돌려|되살려줘|되살려|복구해줘|복구|체크\s*해제|미완료로?)\s*$/, verb:"되살림"},
   {k:"done",   re:/\s*(?:다\s*끝냈어|끝냈어|끝냈다|끝냄|끝났어|완료했어|완료|다\s*했어|다했어|했어|했다|체크해줘|체크|해치웠어)\s*$/, verb:"끝냄"},
+  {k:"unhide", re:/(?:^|\s)(?:가리기|가린\s*거|숨김|비공개)\s*(?:해제해줘|해제|풀어줘|풀어)\s*$|(?:^|\s)(?:보이게\s*(?:해줘|해)?|공개로\s*(?:해줘|해|바꿔줘|바꿔)?)\s*$/, verb:"가리기 해제"},
+  // 끝에 홀로 붙은 "비공개" 는 명령이 아니라 새로 적는 일의 표시다 (parseInput 가 읽는다)
+  {k:"hide",   re:/(?:^|\s)(?:가려줘|가려|가리기|가림해줘|숨겨줘|숨겨|숨기기|비공개로\s*(?:해줘|해|바꿔줘|바꿔)?)\s*$/, verb:"가림"},
   {k:"del",    re:/\s*(?:빼줘|빼기|빼|지워줘|지워|삭제해줘|삭제해|삭제|없애줘|없애|제외해줘|제외해|제외|취소해줘|취소)\s*$/, verb:"뺌"},
 ];
 const PURGE = /^\s*(?:끝낸|완료된|완료|다\s*한|한)\s*(?:것|거|일|거들|것들)?\s*(?:다|전부|모두|싹)?\s*(?:지워줘|지워|삭제해줘|삭제|정리해줘|정리|치워줘|치워)\s*$/;
@@ -1591,6 +1703,8 @@ function poolFor(kind){
   if(kind==="undone") return all.filter(isDone);
   if(kind==="done") return all.filter(t=>!isDone(t));
   if(kind==="count") return all.filter(t=>t.target > 0);
+  if(kind==="hide") return all.filter(t=>!t.private);
+  if(kind==="unhide") return all.filter(t=>!!t.private);
   if(kind==="settarget") return all.filter(t=>t.lane!=="routine");
   if(kind==="cleartarget") return all.filter(t=>t.target > 0);
   if(kind==="steps") return all.filter(t=>t.lane!=="routine");
@@ -1614,6 +1728,7 @@ function mutate(cmd, t){                       // 되돌리기·알림 없이 �
     openSteps.add(t.id); saveOpenSteps();
     save(t); return true;
   }
+  if(cmd.kind==="hide" || cmd.kind==="unhide") return setPrivate(t, cmd.kind==="hide");
   if(cmd.kind==="settarget" || cmd.kind==="cleartarget"){
     const n = cmd.kind==="cleartarget" ? 0 : cmd.target_n;
     if(n === (t.target||0) && !(cmd.unit && cmd.unit!==t.unit)) return false;
@@ -1643,6 +1758,8 @@ function applyCommand(cmd, t){
     const why = cmd.kind==="steps" ? "이미 들어 있습니다"
       : cmd.kind==="settarget" ? "이미 그 개수입니다"
       : cmd.kind==="cleartarget" ? "개수 칸이 없습니다"
+      : cmd.kind==="hide" ? "이미 가려져 있습니다"
+      : cmd.kind==="unhide" ? "가려진 항목이 아닙니다"
       : cmd.kind==="count" ? (t.target>0 ? "이미 다 채웠습니다" : "개수 칸이 없습니다")
       : `이미 ${cmd.kind==="done"?"끝난":"열린"} 항목입니다`;
     showToast(`${t.title} — ${why}`); return;
@@ -1741,6 +1858,20 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
     비슷한 게 여럿이면 후보를 띄워 고르게 합니다. 전부 <code>⌘Z</code> 로 되돌아갑니다.<br>
     할 일 제목이 명령어와 겹치면 앞에 <code>+</code> 를 붙이세요.`}));
   body.append(el("div",{class:"hr"}));
+  body.append(el("div",{html:`<b>개수와 세부목록</b><br>
+    <code>위시켓 5개 소화</code> → 개수 칸이 생깁니다. 게이지 칸을 눌러 세거나 <code>3개 했어</code><br>
+    알약의 <code>⌄</code> 를 펴고 적으면 <b>개수가 오르면서 무엇을 했는지</b> 남습니다<br>
+    <code>착용컷 랜딩 세부목록에 카피, 배포 넣어줘</code> → 파생된 일은 그 아래로`}));
+  body.append(el("div",{class:"hr"}));
+  body.append(el("div",{html:`<b>가리기 — 어깨 너머의 눈 막기</b><br>
+    <code>개인 상담 예약 내일 비공개</code> 처럼 적거나, <code>상담 가려줘</code><br>
+    가린 항목은 <b>늘 덮여 있습니다.</b> 머리줄의 눈 단추로 45초만 엽니다<br>
+    <code>Alt+Shift+H</code> — 덮고 창까지 접습니다 (다시 누르면 펼침)<br>
+    창에서 눈을 떼거나 <code>Esc</code> 를 누르면 즉시 다시 덮입니다<br>
+    Claude에게 넘기는 요약에도 들어가지 않습니다<br>
+    <span style="color:var(--accent)">다만 자물쇠는 아닙니다.</span> 제목은 저장소에 그대로 들어 있고,
+    팀장님 Claude 계정으로 들어온 사람은 읽을 수 있습니다.`}));
+  body.append(el("div",{class:"hr"}));
   body.append(el("div",{html:`<b>말로 입력</b><br>
     입력칸 오른쪽 마이크를 누르고 말한 뒤 다시 누르면 그대로 처리됩니다.<br>
     브라우저 탭과 Claude 앱 메인 창에서 열립니다. 설치한 위젯 창에서는 마이크가 제공되지 않습니다.`}));
@@ -1749,7 +1880,8 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
     <code>⌘K</code> / <code>Ctrl+K</code> 입력창으로<br>
     <code>⌘1~4</code> 갈래 바꾸기 · <code>Enter</code> 등록 · <code>Esc</code> 닫기<br>
     <code>Alt+Shift+T</code> 어디서든 위젯 띄우고 입력 (앱 설치 시)<br>
-    <code>Alt+Shift+G</code> 유령 모드 켜고 끄기`}));
+    <code>Alt+Shift+G</code> 유령 모드 켜고 끄기<br>
+    <code>Alt+Shift+H</code> 전부 가리고 접기`}));
   body.append(el("div",{class:"hr"}));
   body.append(el("div",{html:`<b>Claude에서 보내기</b><br>작업하던 Claude 창에 아래를 붙이고 할 일을 이어 쓰면, 이 위젯에 바로 들어옵니다.`}));
   s.append(body);
@@ -1890,7 +2022,9 @@ function paintPreview(){
    "의전차량 예약" 을 날짜 없이 적어 뒀다가 나중에 "의전차량 예약 금요일" 이라고
    치면, 새 줄을 만들지 않고 있던 것에 금요일을 붙인다. 확신이 서면 바로 붙이고,
    애매하면 어디에 붙일지 묻는다. 무엇이든 되돌리기(⌘Z)가 된다. */
-const MERGE_SURE = 78, MERGE_ASK = 50;
+// 두 글자(예: "예약")만 겹쳐도 52점이 나와 아무 때나 "어디에?" 를 물었다.
+// 세 글자 이상 겹칠 때만(38+21=59) 묻는다.
+const MERGE_SURE = 78, MERGE_ASK = 58;
 const mergeBits = (p)=>{
   const b = [];
   if(p.due) b.push(dueLabel(p.due));
@@ -2000,7 +2134,7 @@ input.addEventListener("keydown",(e)=>{
   if(e.key==="Enter" && !e.isComposing){
     e.preventDefault();
     submitInput();
-  } else if(e.key==="Escape"){ input.value=""; paintPreview(); clearCands(); input.blur(); }
+  } else if(e.key==="Escape"){ input.value=""; paintPreview(); clearCands(); input.blur(); if(reveal||peeked.size) setReveal(false); }
 });
 document.addEventListener("keydown",(e)=>{
   const meta = e.metaKey || e.ctrlKey;
@@ -2008,6 +2142,15 @@ document.addEventListener("keydown",(e)=>{
   else if(meta && e.key>="1" && e.key<="4"){ e.preventDefault(); ui.lane = LANES[+e.key-1].id; saveUi(); paintChips(); paintPreview(); }
   else if(meta && (e.key==="z"||e.key==="Z")){ if(undoStack.length){ e.preventDefault(); undo(); } }
 });
+$("#btn-eye").onclick = ()=>{
+  if(reveal){ setReveal(false); showToast("다시 가렸습니다"); return; }
+  setReveal(true, 45);
+  showToast("45초 뒤에 다시 가립니다");
+};
+// 창에서 눈을 떼면 바로 가린다. 자리를 비울 때가 가장 위험하다.
+addEventListener("blur", ()=>{ if(reveal || peeked.size) setReveal(false); });
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden && (reveal||peeked.size)) setReveal(false); });
+
 $("#btn-done").onclick = ()=>{ ui.showDone=!ui.showDone; saveUi(); render(); };
 $("#btn-focus").onclick = ()=>{ ui.focus=!ui.focus; saveUi(); render(); showToast(ui.focus?"오늘 할 것만 봅니다":"전체를 봅니다"); };
 input.addEventListener("paste",(e)=>{
@@ -2076,16 +2219,26 @@ function drawTrayIcon(){
 
 /* ───────── 규칙이 못 알아들으면 Claude에게 맡긴다 ───────── */
 let sample = null;
-const SMELL = /(빼|지워|지울|삭제|없애|제외|미뤄|미룰|옮겨|옮길|고정|해제|정리|치워|취소|되살|복구|끝냈|끝낸|완료|체크|나눠|합쳐)/;
+/* Claude 에게 넘길지 가르는 눈금.
+   예전에는 "정리" 같은 낱말이 제목 **안에** 있기만 해도 넘겼다. 그래서
+   "안내담당정리및공지" 가 명령으로 읽혀 두 건으로 쪼개졌다. 이제는 그 말이
+   문장 **끝의 서술어 자리**에 있을 때만 넘긴다. "정리" 는 "정리해/정리하" 로만 센다. */
+const SMELL = new RegExp(
+  "(?:빼|지워|지울|삭제|없애|제외|미뤄|미룰|옮겨|옮길|고정해|해제|치워|취소|되살|복구" +
+  "|끝냈|끝낸|완료해|체크해|나눠|나눌|합쳐|합칠|정리해|정리하|바꿔|바꿀|숨겨|가려|추려|골라|남겨)" +
+  "(?:\\s*(?:줘|주세요|주시|줄래|라|자|야|어|여|해|해줘|해라|했어|했다|한다|다|도|만))*" +
+  "\\s*[!?.~…\\s]*$");
 const smells = (v)=> SMELL.test(String(v).slice(-14));
+/* 가려 둔 것은 요약에 넣지 않는다 */
 function taskDigest(){
-  return [...tasks.values()].slice(0,80).map(t=>({
+  return [...tasks.values()].filter(t=>!t.private).slice(0,80).map(t=>({
     id:t.id, title:t.title, lane:t.lane, due:t.due||null, done:isDone(t), repeat:t.repeat||null,
   }));
 }
 const VERB_OF = {del:"뺌", delete:"뺌", done:"끝냄", undone:"되살림", move:"옮김", date:"기한 옮김", pin:"고정", unpin:"고정 해제"};
 
 async function askClaude(raw){
+  lastClaudeRaw = String(raw).replace(/^\+\s*/,"").trim();
   if(!sample){ showToast("규칙으로는 못 알아들었습니다 — 조금 더 짧게 말해 보세요"); return; }
   const p = $("#preview");
   p.innerHTML = ""; p.append(el("span",{text:"Claude에게 맡기는 중…"})); p.classList.add("show");
@@ -2121,12 +2274,44 @@ async function askClaude(raw){
   } finally { paintPreview(); }
 }
 
+let lastClaudeRaw = "";
+function askSplit(raw, list){
+  const titles = list.map(a=>String((a&&a.title)||"").trim()).filter(Boolean).slice(0,8);
+  if(!titles.length){ addFromInput(raw); return; }
+  candsBox.innerHTML = "";
+  candsBox.append(el("span",{class:"lbl", text:`${titles.length}건으로 나눌까요?`}));
+  candsBox.append(el("button",{type:"button", class:"all", text:`나눠서 ${titles.length}건 넣기`, onclick:()=>{
+    clearCands();
+    for(const a of list.slice(0,20)){
+      const title = String((a&&a.title)||"").trim();
+      if(!title) continue;
+      const now = new Date().toISOString();
+      save({ id:uid(), title, lane: LANE[a.lane] ? a.lane : "must",
+        repeat:a.repeat||null, repeatDays:Array.isArray(a.repeatDays)?a.repeatDays:null,
+        due:a.due||null, remindAt:a.remindAt||null, pri:0, done:false, recent:[], streak:0,
+        target:0, count:0, unit:"", log:[], steps:[],
+        source:"claude", order:Date.now(), createdAt:now, updatedAt:now });
+    }
+    showToast(`${titles.length}건 넣었습니다`);
+  }}));
+  candsBox.append(el("button",{type:"button", text:"한 줄 그대로 넣기", onclick:()=>{
+    clearCands(); addFromInput(raw);
+  }}));
+  for(const x of titles) candsBox.append(el("span",{class:"lbl", style:"opacity:.6", text:"· "+x}));
+  candsBox.append(el("button",{type:"button", text:"취소", onclick:()=>{ clearCands(); input.focus(); }}));
+  candsBox.classList.add("show");
+}
 function applyClaudePlan(r){
   if(!r || typeof r!=="object"){ showToast("해석하지 못했습니다"); return; }
   const action = String(r.action || "none");
   if(action==="none"){ showToast(String(r.say || "무슨 뜻인지 알지 못했습니다").slice(0,120)); return; }
   if(action==="add"){
     const list = Array.isArray(r.add) ? r.add : [];
+    // 한 줄을 여러 건으로 쪼개려 하면 반드시 먼저 묻는다. 말없이 쪼개면 안 된다.
+    if(list.length > 1 && lastClaudeRaw){
+      askSplit(lastClaudeRaw, list);
+      return;
+    }
     const made = [];
     for(const a of list.slice(0,20)){
       const title = String((a && a.title) || "").trim();
@@ -2247,6 +2432,10 @@ async function registerShortcuts(){
       setTimeout(()=>{ input.focus(); input.select(); }, 60);
     });
     await desktop.globalShortcut.register("Alt+Shift+G", ()=>setGhost(!ghost)).catch(()=>{});
+    // 누가 다가올 때: 가린 것을 덮고 창까지 접는다. 다시 누르면 펼치기만 한다.
+    await desktop.globalShortcut.register("Alt+Shift+H", ()=>{
+      if(collapsed) setCollapsed(false); else hideAll();
+    }).catch(()=>{});
   }catch(e){}
 }
 let lastBits = "";

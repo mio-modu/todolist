@@ -280,6 +280,19 @@ input,select,textarea{font:inherit;color:inherit}
 .preview b.danger{color:var(--danger)}
 
 /* 촘촘 모드 — 같은 정보를 더 작은 면적에 */
+/* 접기 — 창을 숨기지 않고 제목줄만 남긴다. 숨기면 되돌릴 길이 없을 수 있다. */
+body.collapsed .meter,
+body.collapsed .compose,
+body.collapsed .banner,
+body.collapsed .scroll,
+body.collapsed .statusbar{display:none!important}
+body.collapsed #btn-focus,
+body.collapsed #btn-done,
+body.collapsed #btn-help,
+body.collapsed #btn-gear{display:none}
+body.collapsed .app{height:auto;min-height:0}
+body.collapsed .left-count{display:inline-flex}
+
 body.dense{font-size:12.5px}
 body.dense .topbar{height:32px}
 body.dense .compose{padding:8px 10px 7px}
@@ -322,8 +335,8 @@ body.dense .today,body.dense .left-count{font-size:11px}
     <button class="iconbtn" id="btn-gear" title="창 설정">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.6v1.7M8 12.7v1.7M1.6 8h1.7M12.7 8h1.7M3.5 3.5l1.2 1.2M11.3 11.3l1.2 1.2M12.5 3.5l-1.2 1.2M4.7 11.3l-1.2 1.2"/></svg>
     </button>
-    <button class="iconbtn" id="btn-hide" title="숨기기">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h10"/></svg>
+    <button class="iconbtn" id="btn-hide" title="접기 (제목줄만 남깁니다)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path id="hidepath" d="M3 8h10"/></svg>
     </button>
   </header>
 
@@ -1107,7 +1120,10 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
   acts0.append(el("button",{class:"copy", text:(ui.focus?"전체 보기":"오늘 할 것만 보기"), onclick:(e)=>{ ui.focus=!ui.focus; saveUi(); render(); e.currentTarget.textContent = ui.focus?"전체 보기":"오늘 할 것만 보기"; }}));
   const inApp = !!(desktop && desktop.window);
   if(inApp){
-    const put = (w,h)=>{ const o={anchor: ui.corner||"top_right", margin:20}; if(w){o.width=w;o.height=h;} return desktop.window.place(o).catch(()=>{}); };
+    const put = async(w,h)=>{ const o={anchor: ui.corner||"top_right", margin:20}; if(w){o.width=w;o.height=h;}
+      if(collapsed) await setCollapsed(false);
+      await desktop.window.show().catch(()=>{});
+      return desktop.window.place(o).catch(()=>{}); };
     acts.append(el("button",{class:"copy", text:"화면 안으로 되돌리기", onclick:()=>put().then(()=>showToast("제자리로 옮겼습니다"))}));
     acts.append(el("button",{class:"copy", text:"작게 (320×520)", onclick:()=>put(320,520)}));
     acts.append(el("button",{class:"copy", text:"보통 (360×620)", onclick:()=>put(360,620)}));
@@ -1229,11 +1245,29 @@ input.addEventListener("paste",(e)=>{
   input.value=""; paintPreview();
   showToast(`${Math.min(lines.length,30)}개 등록했습니다`);
 });
-$("#btn-hide").onclick = ()=>{
-  if(!(desktop && desktop.window)){ showToast("앱으로 설치하면 숨길 수 있습니다"); return; }
-  if(!trayOn && !shortcutsOn) showToast("작업표시줄 아이콘으로 다시 엽니다");
-  desktop.window.hide().catch(()=>{});
-};
+/* 접기 — 창을 없애지 않는다. 숨기면(hide) 윈도에서는 작업표시줄에서도 빠져
+   되돌릴 길이 사라질 수 있다. 그래서 제목줄 높이로 줄이기만 한다. */
+let collapsed = false, preH = 0;
+function pinFor(c){ return (c==="top_left"||c==="bottom_left"||c==="bottom_right") ? c : "top_right"; }
+async function setCollapsed(on){
+  collapsed = !!on;
+  document.body.classList.toggle("collapsed", collapsed);
+  $("#btn-hide").setAttribute("aria-pressed", collapsed?"true":"false");
+  $("#btn-hide").title = collapsed ? "펼치기" : "접기 (제목줄만 남깁니다)";
+  $("#hidepath").setAttribute("d", collapsed ? "M3 8h10M8 3v10" : "M3 8h10");
+  if(!(desktop && desktop.window)) return;
+  const pin = pinFor(ui.corner||"top_right");
+  try{
+    if(collapsed){
+      const b = await desktop.window.getBounds().catch(()=>null);
+      if(b && b.height > 120) preH = b.height;
+      await desktop.window.place({pin, height: 46});
+    } else {
+      await desktop.window.place({pin, height: preH || 560});
+    }
+  }catch(e){ /* 접기가 실패해도 화면은 그대로 둔다 */ }
+}
+$("#btn-hide").onclick = ()=> setCollapsed(!collapsed);
 
 /* ───────── 아이콘 그리기 ───────── */
 function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
@@ -1405,7 +1439,7 @@ micBtn.addEventListener("click", ()=>{
 
 /* ───────── 데스크톱 앱 통합 ───────── */
 const WOPTS = {frame:false, transparent:true, alwaysOnTop:true, resizable:true, movable:true,
-  minimizable:true, hasShadow:true, roundedCorners:true, minWidth:300, minHeight:320, dragHeight:0};
+  minimizable:true, hasShadow:true, roundedCorners:true, minWidth:280, minHeight:46, dragHeight:0};
 let ghost = false, trayOn = false, notifyOn = false;
 
 function setGhost(on){
@@ -1490,6 +1524,25 @@ function offerInstall(state){
     body:"브라우저에는 '앱으로 설치' 메뉴가 없습니다. Claude 데스크톱 앱(claude.ai/download)을 켜고 이 페이지를 열면, 설치 버튼이 바로 여기에 생깁니다.",
     action:null});
 }
+/* 창 구조 — 열릴 때마다 반드시 보이는 자리로 끌어온다.
+   place() 는 창이 숨겨지거나 최소화된 상태에서 ECANCELED 로 거절되므로
+   show() 를 먼저 부르고, 거절되면 한 번 더 시도한다. */
+async function rescueWindow(){
+  if(!(desktop && desktop.window)) return;
+  if(ui.snapOnOpen === false) return;
+  const first = !LS.get(K.placed,false);
+  const where = {anchor: ui.corner || "top_right", margin:20};
+  if(first){ where.width = 330; where.height = 560; }
+  await desktop.window.show().catch(()=>{});
+  try{
+    await desktop.window.place(where);
+    LS.set(K.placed,true);
+  }catch(e){
+    await new Promise(r=>setTimeout(r,400));
+    await desktop.window.show().catch(()=>{});
+    await desktop.window.place(where).then(()=>LS.set(K.placed,true)).catch(()=>{});
+  }
+}
 async function bootDesktop(){
   desktop = await claude.use("desktop").catch(()=>null);
   if(!desktop){ offerInstall("unavailable"); return; }
@@ -1500,13 +1553,7 @@ async function bootDesktop(){
   }
   document.body.classList.add("is-app");
   $("#addkbd").textContent = "⌥⇧T";
-  // 열 때마다 화면 안쪽 모서리로 되돌린다. 화면 밖으로 밀려나 못 찾는 일을 막는다.
-  if(ui.snapOnOpen !== false){
-    const first = !LS.get(K.placed,false);
-    const where = {anchor: ui.corner || "top_right", margin:20};
-    if(first){ where.width = 330; where.height = 560; }
-    desktop.window.place(where).then(()=>LS.set(K.placed,true)).catch(()=>{});
-  }
+  rescueWindow();
   desktop.app?.dock?.setIcon(drawAppIcon()).catch(()=>{});
   const st = await desktop.permissions.state().catch(()=>null);
   if(!st) return;

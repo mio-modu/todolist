@@ -1422,19 +1422,109 @@ function paintPreview(){
     setFieldIcon("move");
     p.append(el("span",{text:"→ "}), el("b",{class:"act", text:"Claude에게 맡김"}), el("span",{text:"  규칙으로는 못 읽는 말"}));
   } else {
-    setFieldIcon("idle");
-    $("#fieldicon").classList.add("on");
     const parsed = parseInput(v.replace(/^\+\s*/,""), ui.lane);
-    p.append(el("span",{text:"→ "}), el("b",{text:previewOf(parsed).join(" · ")}), el("span",{text:"  "+parsed.title}));
+    const hits = v.startsWith("+") ? null : mergeCandidates(parsed);
+    if(hits && mergeIsSure(hits, parsed)){
+      setFieldIcon("date");
+      p.append(el("span",{text:"→ "}), el("b",{class:"act", text:mergeBits(parsed).join(" · ")+" 붙이기"}),
+        el("span",{text:"  "+hits[0].t.title}));
+    } else if(hits){
+      setFieldIcon("date");
+      p.append(el("span",{text:"→ "}), el("b",{class:"act", text:"비슷한 것 "+hits.length+"개"}),
+        el("span",{text:"  Enter 누르면 어디에 붙일지 묻습니다"}));
+    } else {
+      setFieldIcon("idle");
+      $("#fieldicon").classList.add("on");
+      p.append(el("span",{text:"→ "}), el("b",{text:previewOf(parsed).join(" · ")}), el("span",{text:"  "+parsed.title}));
+    }
   }
   p.classList.add("show");
 }
+/* ───────── 이미 있는 일에 날짜 얹기 ─────────
+   "의전차량 예약" 을 날짜 없이 적어 뒀다가 나중에 "의전차량 예약 금요일" 이라고
+   치면, 새 줄을 만들지 않고 있던 것에 금요일을 붙인다. 확신이 서면 바로 붙이고,
+   애매하면 어디에 붙일지 묻는다. 무엇이든 되돌리기(⌘Z)가 된다. */
+const MERGE_SURE = 78, MERGE_ASK = 50;
+const mergeBits = (p)=>{
+  const b = [];
+  if(p.due) b.push(dueLabel(p.due));
+  if(p.time) b.push(p.time+" 알림");
+  if(p.pri) b.push("!".repeat(p.pri));
+  return b;
+};
+function mergeCandidates(parsed){
+  if(!parsed || parsed.repeat) return null;              // 루틴으로 바꾸는 말은 새로 만든다
+  if(!(parsed.due || parsed.time || parsed.pri)) return null;   // 얹을 것이 없으면 그냥 추가
+  const q = String(parsed.title||"").trim();
+  if(!q || DEICTIC.test(q) || normTitle(q).length < 2) return null;
+  const pool = [...tasks.values()].filter(t=>t.lane!=="routine" && !t.done);
+  if(!pool.length) return null;
+  const qn = normTitle(q);
+  const hits = findTargets(q, pool).map(x=>{
+    const nt = normTitle(x.t.title);
+    let raw = x.sc;
+    // 적은 말이 있던 제목을 통째로 품을 때: 덧붙은 글자가 적으면 같은 일로 본다
+    if(raw===74 && qn.includes(nt)) raw = (qn.length - nt.length) <= 3 ? 90 : 70;
+    return {t:x.t, raw, sc: raw + (x.t.due ? 0 : 6)};     // 날짜 없는 것을 먼저 보여 준다
+  }).sort((a,b)=>b.sc-a.sc);
+  if(!hits.length || hits[0].raw < MERGE_ASK) return null;
+  return hits;
+}
+function mergeIsSure(hits, parsed){
+  if(!hits) return false;
+  if(hits.length>1 && hits[0].sc - hits[1].sc < 12) return false;   // 비슷한 게 둘이면 묻는다
+  const top = hits[0].raw;                                          // 순서용 가산점은 빼고 본다
+  if(top >= 100) return true;                                       // 제목이 똑같다
+  return top >= MERGE_SURE && normTitle(parsed.title).length >= 4;
+}
+function applyMerge(t, parsed){
+  const before = JSON.parse(JSON.stringify(t));
+  const bits = [];
+  if(parsed.due && parsed.due !== t.due){ t.due = parsed.due; bits.push(dueLabel(parsed.due)); }
+  if(parsed.time){ t.remindAt = `${parsed.due || t.due || todayStr()}T${parsed.time}`; bits.push(parsed.time+" 알림"); }
+  if(parsed.pri && parsed.pri !== (t.pri||0)){ t.pri = parsed.pri; bits.push("!".repeat(parsed.pri)); }
+  if(!bits.length){ showToast(`${t.title} — 이미 ${mergeBits(parsed).join(" · ")}`); return false; }
+  save(t); lastTouched = t.id; flash(t.id);
+  pushUndo(before, bits.join(" · ")+" 붙임");
+  return true;
+}
+function askMerge(parsed, hits, raw){
+  const picks = hits.slice(0,5).map(x=>x.t);
+  candsBox.innerHTML = "";
+  candsBox.append(el("span",{class:"lbl", text:`${mergeBits(parsed).join(" · ")} — 어디에?`}));
+  for(const t of picks){
+    candsBox.append(el("button",{type:"button", text:t.title, title:LANE[t.lane].nm, onclick:()=>{
+      clearCands(); input.value=""; applyMerge(t, parsed); paintPreview();
+    }}));
+  }
+  candsBox.append(el("button",{type:"button", class:"all", text:"새로 추가", onclick:()=>{
+    clearCands(); input.value=""; addFromInput(raw); paintPreview();
+  }}));
+  candsBox.append(el("button",{type:"button", text:"취소", onclick:()=>{ clearCands(); input.focus(); }}));
+  candsBox.classList.add("show");
+}
+
 function submitInput(){
   const v = input.value;
   if(!v.trim()) return;
   if(runCommand(v)){ input.value=""; paintPreview(); return; }
   if(!v.trim().startsWith("+") && sample && smells(v)){ input.value=""; askClaude(v); return; }
-  if(addFromInput(v.replace(/^\+\s*/,""))){ input.value=""; paintPreview(); }
+  const forceNew = v.trim().startsWith("+");          // + 로 시작하면 무조건 새로 만든다
+  const body = v.replace(/^\+\s*/,"");
+  if(!forceNew){
+    const parsed = parseInput(body, ui.lane);
+    const hits = mergeCandidates(parsed);
+    if(hits){
+      if(mergeIsSure(hits, parsed)){
+        clearCands();
+        if(applyMerge(hits[0].t, parsed)){ input.value=""; paintPreview(); }
+        return;
+      }
+      askMerge(parsed, hits, body);
+      return;
+    }
+  }
+  if(addFromInput(body)){ input.value=""; paintPreview(); }
 }
 input.addEventListener("input", paintPreview);
 input.addEventListener("keydown",(e)=>{

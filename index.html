@@ -579,7 +579,7 @@ body.dense .today,body.dense .left-count{font-size:11px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v27</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v28</button>
   </footer>
 </div>
 
@@ -1727,9 +1727,13 @@ function editResult(t, i, wrap){
    Alt+Shift+D 로 켜면, 네모에 손을 댈 때 어떤 이벤트가 실제로 오는지 찍어 준다.
    아무것도 안 찍히면 이벤트가 창까지 못 오는 것이고, pointerdown 만 찍히고
    아무 일도 없으면 처리하는 쪽이 잘못된 것이다. */
-/* 범인을 잡았으니 다시 꺼 둔다. 화면을 가려서는 안 된다.
-   판 번호(v25)를 누르거나 Alt+Shift+D 로 언제든 다시 켤 수 있고,
-   그 사이에 터진 것은 crashes 에 모여 있다가 켜는 순간 보인다. */
+/* 범인을 잡았으니 꺼 둔다. 화면을 가려서는 안 된다.
+   v24~v25 에서는 켜진 채로 내보냈다. 클릭이 안 되는 창에서는 보기창을 켜지도
+   못하니 달리 길이 없었다. 그 설정이 저장소에 남아 있으므로 **한 번만** 꺼 준다.
+   사람이 "끄는 법"을 찾아 헤매게 두지 않는다.
+   판 번호를 누르거나 Alt+Shift+D 로 언제든 다시 켤 수 있고,
+   그 사이에 터진 것은 crashes 에 모여 있다가 켜는 순간 먼저 보인다. */
+if(!LS.get("ttw.dbgoff.v28", false)){ LS.set("ttw.dbg.v1", false); LS.set("ttw.dbgoff.v28", true); }
 let dbgOn = LS.get("ttw.dbg.v1", false), dbgBox = null;
 /* 터진 것은 꺼져 있을 때도 모아 둔다. 켜는 순간 지난 사고가 보여야 한다. */
 const crashes = [];
@@ -1751,7 +1755,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v27 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v28 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }

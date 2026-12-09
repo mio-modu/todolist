@@ -579,7 +579,7 @@ body.dense .today,body.dense .left-count{font-size:11px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v25</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v26</button>
   </footer>
 </div>
 
@@ -1741,7 +1741,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v25 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v26 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -2786,10 +2786,11 @@ async function applyOverlay(){
 }
 async function registerShortcuts(){
   try{
+    // 창을 잃어버렸을 때의 구조 신호. 보이기만 해서는 안 되고 자리까지 끌어와야 한다.
     shortcutsOn = !!await desktop.globalShortcut.register("Alt+Shift+T", async()=>{
-      await desktop.window.show().catch(()=>{});
       if(ghost) setGhost(false);
-      setTimeout(()=>{ input.focus(); input.select(); }, 60);
+      await rescueWindow(true);
+      setTimeout(()=>{ input.focus(); input.select(); }, 80);
     });
     await desktop.globalShortcut.register("Alt+Shift+G", ()=>setGhost(!ghost)).catch(()=>{});
     // 누가 다가올 때: 가린 것을 덮고 창까지 접는다. 다시 누르면 펼치기만 한다.
@@ -2825,10 +2826,11 @@ function syncTray(n){
       {label: n ? `오늘 남은 일 ${n}개` : "오늘 남은 일 없음", enabled:false},
       {type:"separator"},
       {label:"위젯 보이기 / 빠른 추가", click: async()=>{
-        await desktop.window.show().catch(()=>{});
         if(ghost) setGhost(false);
-        setTimeout(()=>{ input.focus(); input.select(); }, 60);
+        await rescueWindow(true);
+        setTimeout(()=>{ input.focus(); input.select(); }, 80);
       }},
+      {label:"창을 화면 가운데로 끌어오기", click: ()=>rescueWindow(true)},
       {label:"끝낸 일 보기 전환", click: ()=>{ ui.showDone=!ui.showDone; saveUi(); render(); }},
       {type:"separator"},
       {label:"Claude에서 열기", href: ARTIFACT_URL},
@@ -2869,21 +2871,54 @@ function offerInstall(state){
 /* 창 구조 — 열릴 때마다 반드시 보이는 자리로 끌어온다.
    place() 는 창이 숨겨지거나 최소화된 상태에서 ECANCELED 로 거절되므로
    show() 를 먼저 부르고, 거절되면 한 번 더 시도한다. */
-async function rescueWindow(){
+/* ── 창을 잃어버렸을 때 ──
+   작업 표시줄 아이콘을 눌러도 창이 안 뜬다고 하신다. 창은 살아 있다. 눈에
+   보이는 자리 **밖에** 있는 것이다. 접어 둔 46px 높이로 남았거나, 모니터를
+   뗐다 붙이면서 지난번 모니터 자리에 그대로 있거나, 화면 가장자리 밖으로
+   밀려났거나다. `show()` 만으로는 안 된다. 없는 자리에서 보여 봐야 소용없다.
+
+   그래서 **자리를 확인하고, 이상하면 끌어온다.**
+   "이상하다" 는 눈으로 알 수 있는 것만 센다 — 너무 작거나, 화면 밖이거나.
+   멀쩡한 창은 건드리지 않는다. 사람이 옮겨 둔 자리를 멋대로 바꾸면 안 된다. */
+function looksLost(b){
+  // 접힌 채 남은 창. 모니터가 몇 대든 이건 확실하다.
+  if(innerHeight < 140 || innerWidth < 200) return true;
+  if(!b) return false;                                     // 자리를 모르면 건드리지 않는다
+  if(!(b.width > 140) || !(b.height > 140)) return true;
+  // 모니터를 옆에 붙여 쓰는 분도 있다. 한 화면 너비만큼 더 가 있을 때만 "잃었다" 고 본다.
+  const W = (self.screen && screen.availWidth)  || 1280;
+  const H = (self.screen && screen.availHeight) || 800;
+  if(b.x > W * 1.5 || b.x + b.width < -W * 0.5) return true;
+  if(b.y > H * 1.2 || b.y + b.height < 40) return true;
+  if(b.y < -40) return true;                               // 제목줄이 위로 숨었다
+  return false;
+}
+async function rescueWindow(force){
   if(!(desktop && desktop.window)) return;
-  if(ui.snapOnOpen === false) return;
-  const first = !LS.get(K.placed,false);
+  await hush(desktop.window.show());
+  if(collapsed) await setCollapsed(false);
+
+  let b = null;
+  try{ b = await desktop.window.getBounds(); }catch(_){}
+  const lost = looksLost(b);
+  const first = !LS.get(K.placed, false);
+
+  // 멀쩡히 보이는 창은 그냥 둔다. 다만 처음이거나, 잃어버렸거나, 불렀으면 끌어온다.
+  if(!force && !lost && !first && ui.snapOnOpen === false) return;
+  if(!force && !lost && !first) return;
+
   const where = {anchor: ui.corner || "top_right", margin:20};
-  if(first){ where.width = 330; where.height = 560; }
-  await desktop.window.show().catch(()=>{});
+  if(first || lost || force){ where.width = Math.max(330, (b && b.width > 140) ? b.width : 360);
+                              where.height = Math.max(520, (b && b.height > 140) ? b.height : 560); }
   try{
     await desktop.window.place(where);
-    LS.set(K.placed,true);
+    LS.set(K.placed, true);
   }catch(e){
     await new Promise(r=>setTimeout(r,400));
-    await desktop.window.show().catch(()=>{});
+    await hush(desktop.window.show());
     await desktop.window.place(where).then(()=>LS.set(K.placed,true)).catch(()=>{});
   }
+  if(lost && !first) showToast("창을 화면 안으로 끌어왔습니다");
 }
 async function bootDesktop(){
   desktop = await claude.use("desktop").catch(()=>null);

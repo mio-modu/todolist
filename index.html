@@ -94,8 +94,10 @@ input,select,textarea{font:inherit;color:inherit}
   transition:border-color .15s,background .15s;
 }
 .field:focus-within{border-color:var(--accent);background:rgba(255,180,84,.055)}
-.field svg{width:14px;height:14px;flex:0 0 auto;color:var(--muted)}
-.field:focus-within svg{color:var(--accent)}
+.field .fico{flex:0 0 auto;width:15px;height:15px;display:grid;place-items:center;color:var(--muted);opacity:.55;transition:color .12s,opacity .12s}
+.field .fico svg{width:15px;height:15px;display:block}
+.field:focus-within .fico{opacity:1}
+.field .fico.on{opacity:1}
 #new{flex:1;min-width:0;background:none;border:0;outline:0;font-size:14px}
 #new::placeholder{color:var(--muted)}
 .kbd{
@@ -272,6 +274,8 @@ input,select,textarea{font:inherit;color:inherit}
 .cands button{max-width:100%;padding:3px 8px;border-radius:6px;border:1px solid var(--line);
   font-size:11.5px;color:var(--surface-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cands button:hover{border-color:var(--accent);color:var(--accent)}
+.cands button.all{border-color:var(--accent);color:var(--accent);font-weight:600}
+.cands button.all:hover{background:rgba(255,180,84,.12)}
 .preview b.act{color:var(--accent)}
 .preview b.danger{color:var(--danger)}
 
@@ -327,7 +331,7 @@ body.dense .today,body.dense .left-count{font-size:11px}
 
   <section class="compose">
     <div class="field">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+      <span class="fico" id="fieldicon" aria-hidden="true"></span>
       <input id="new" type="text" autocomplete="off" spellcheck="false" placeholder="적으면 추가 · '정산 빼줘' '샘플 끝냈어' 도 됩니다">
       <button class="mic" id="btn-mic" title="말로 입력 (한 번 더 누르면 처리)" aria-pressed="false">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="5.6" y="1.8" width="4.8" height="7.6" rx="2.4"/><path d="M3.3 7.4a4.7 4.7 0 009.4 0M8 12.1v2.1"/></svg>
@@ -386,6 +390,16 @@ function el(tag, props, ...kids){
   for(const kid of kids.flat()) if(kid!=null) n.append(kid);
   return n;
 }
+const FICO = {
+  idle:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>',
+  del:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.4h10.4M6.2 4.4V2.9h3.6v1.5M4.3 4.4l.6 8.7h6.2l.6-8.7"/></svg>',
+  done:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 8.4l3.4 3.4L13.2 4.6"/></svg>',
+  undone:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5.2 5.2 0 105.2-5.2A5.2 5.2 0 004.3 4.6L2.9 6.1M2.6 2.9v3.4h3.4"/></svg>',
+  date:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2.4" y="3.4" width="11.2" height="10.2" rx="2.2"/><path d="M2.4 6.5h11.2M5.5 1.9v2.3M10.5 1.9v2.3"/></svg>',
+  move:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8h9.6M8.6 4.4L12.2 8l-3.6 3.6"/></svg>',
+  pin:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 1.9l4.5 4.5-2 .6-1 3.3-5.5-5.5 3.3-1z"/><path d="M5.6 10.4L2.2 13.8"/></svg>',
+};
+FICO.purge = FICO.del; FICO.unpin = FICO.pin; FICO.cleardate = FICO.date;
 const ICON = {
   check:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.4l3.3 3.3L13 4.4"/></svg>',
   dots:'<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3.4" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="8" cy="12.6" r="1.25"/></svg>',
@@ -577,11 +591,10 @@ function addFromInput(raw){
   flash(t.id);
   return t;
 }
-function toggle(t){
-  const before = JSON.parse(JSON.stringify(t));
+function setDone(t, want){
   const today = todayStr();
   if(t.lane==="routine"){
-    if(isRoutineDoneToday(t)){
+    if(!want){
       const rec = (t.recent||[]).filter(d=>d!==today);
       t.recent = rec; t.lastDone = rec.length ? rec[rec.length-1] : null;
     } else {
@@ -590,10 +603,14 @@ function toggle(t){
     }
     t.streak = streakOf(t);
   } else {
-    t.done = !t.done;
-    t.doneAt = t.done ? new Date().toISOString() : null;
+    t.done = want;
+    t.doneAt = want ? new Date().toISOString() : null;
   }
   save(t);
+}
+function toggle(t){
+  const before = JSON.parse(JSON.stringify(t));
+  setDone(t, !isDone(t));
   lastTouched = t.id;
   pushUndo(before, isDone(t) ? "끝냄" : "되살림");
 }
@@ -847,9 +864,26 @@ const DATE_RE = /\s*(오늘|내일|모레|다음\s*주|이번\s*주\s*[일월화
 const CLEARDATE_RE = /\s*(?:기한|날짜|마감)\s*(?:을|를)?\s*(?:없애줘|없애|지워줘|지워|빼줘|빼)\s*$/;
 
 function stripParticle(t){ return String(t).replace(/\s*(?:은|는|이|가|을|를|도|만|좀|의)\s*$/,"").trim(); }
+const stripPunct = (t)=> String(t).replace(/[!?.~、。\s]+$/,"").trim();
+// 대상 문구에서 범위말·군더더기를 걷어낸다. all=true 면 맞는 것 전부가 대상.
+function cleanTarget(raw){
+  let x = " " + String(raw||"").replace(/\s+/g," ").trim() + " ";
+  let all = false;
+  for(let i=0;i<6;i++){
+    const prev = x;
+    if(/(관련된|관련한|관한|관련)/.test(x)) all = true;
+    x = x.replace(/\s*(?:에|와|과|랑|이랑|하고)?\s*(?:관련된|관련한|관한|관련)\s*/g," ");
+    x = x.replace(/\s*(?:것들|것|거들|거|내용|항목|부분|쪽|얘기|이야기)\s*$/," ");
+    if(/\s(?:전부|모두|싹|다|모든)\s*$/.test(x)){ all = true; x = x.replace(/\s(?:전부|모두|싹|다|모든)\s*$/," "); }
+    if(/^\s(?:전부|모두|모든)\s/.test(x)){ all = true; x = x.replace(/^\s(?:전부|모두|모든)\s/," "); }
+    x = x.replace(/\s*(?:은|는|이|가|을|를|도|만|좀|의|에서|에)\s*$/," ");
+    if(x===prev) break;
+  }
+  return {target: x.replace(/\s+/g," ").trim(), all};
+}
 
 function readCommand(raw){
-  let t = String(raw).replace(/\s+/g," ").trim();
+  let t = stripPunct(String(raw).replace(/\s+/g," ").trim());
   if(!t) return null;
   if(t.startsWith("+")) return null;                 // + 로 시작하면 무조건 추가
   if(PURGE.test(t)) return {kind:"purge", verb:"끝낸 일 정리"};
@@ -886,19 +920,28 @@ function findTargets(phrase, pool){
     return t && pool.includes(t) ? [{t, sc:100}] : pool.slice(-6).reverse().map(t=>({t, sc:40}));
   }
   const q = normTitle(phrase);
-  const toks = String(phrase).split(/\s+/).filter(x=>x.length>1);
+  const toks = String(phrase).split(/[\s,·/]+/).filter(Boolean);
   return pool.map(t=>{
-    const n = normTitle(t.title);
+    const n = normTitle(t.title) + " " + normTitle(t.note||"");
+    const nt = normTitle(t.title);
     let sc = 0;
-    if(n===q) sc = 100;
-    else if(n.includes(q)) sc = 72 + Math.min(18, q.length*2);
-    else if(q.includes(n)) sc = 66;
-    else if(toks.length){
-      const hit = toks.filter(x=>n.includes(normTitle(x))).length;
-      sc = (hit/toks.length)*55 + (hit?10:0);
+    if(nt===q) sc = 100;
+    else if(q && nt.includes(q)) sc = 80 + Math.min(15, q.length);
+    else if(q && q.includes(nt) && nt.length>=2) sc = 74;
+    else {
+      let best = 0, inNote = false;                 // 가장 긴 연속 토막이 제목에 있는지
+      for(let i=0;i<toks.length;i++){
+        for(let j=i;j<Math.min(toks.length,i+4);j++){
+          const g = normTitle(toks.slice(i,j+1).join(""));
+          if(g.length<2) continue;
+          if(nt.includes(g)){ if(g.length>best){ best=g.length; inNote=false; } }
+          else if(n.includes(g) && g.length>best){ best=g.length; inNote=true; }
+        }
+      }
+      sc = best>=2 ? (inNote?30:38) + Math.min(42, best*7) : 0;
     }
     return {t, sc};
-  }).filter(x=>x.sc>=32).sort((a,b)=>b.sc-a.sc);
+  }).filter(x=>x.sc>=38).sort((a,b)=>b.sc-a.sc);
 }
 function poolFor(kind){
   const all = [...tasks.values()];
@@ -907,28 +950,47 @@ function poolFor(kind){
   return all;
 }
 
-function applyCommand(cmd, t){
-  const before = JSON.parse(JSON.stringify(t));
-  lastTouched = t.id;
-  if(cmd.kind==="del"){ remove(t.id); pushUndo(before, "뺌"); return; }
+function mutate(cmd, t){                       // 되돌리기·알림 없이 바꾸기만
+  if(cmd.kind==="del"){ remove(t.id); return true; }
   if(cmd.kind==="done" || cmd.kind==="undone"){
-    if(isDone(t)===(cmd.kind==="done")) { showToast(`${t.title} — 이미 ${cmd.kind==="done"?"끝난":"열린"} 항목입니다`); return; }
-    toggle(t); return;
+    const want = cmd.kind==="done";
+    if(isDone(t)===want) return false;
+    setDone(t, want); return true;
   }
   if(cmd.kind==="pin") t.pinned = true;
   else if(cmd.kind==="unpin") t.pinned = false;
   else if(cmd.kind==="move") t.lane = cmd.lane;
   else if(cmd.kind==="date"){ t.due = cmd.due; if(t.remindAt) t.remindAt = cmd.due+"T"+String(t.remindAt).slice(11,16); }
   else if(cmd.kind==="cleardate"){ t.due = null; t.remindAt = null; }
-  save(t); flash(t.id); pushUndo(before, cmd.verb);
+  save(t); return true;
+}
+function applyCommand(cmd, t){
+  const before = JSON.parse(JSON.stringify(t));
+  lastTouched = t.id;
+  if(!mutate(cmd, t)){ showToast(`${t.title} — 이미 ${cmd.kind==="done"?"끝난":"열린"} 항목입니다`); return; }
+  if(cmd.kind!=="del") flash(t.id);
+  pushUndo(before, cmd.verb);
+}
+function applyMany(cmd, list){
+  const snaps = list.map(t=>JSON.parse(JSON.stringify(t)));
+  let n = 0;
+  for(const t of list) if(mutate(cmd, t)) n++;
+  if(!n){ showToast("바뀐 것이 없습니다"); return; }
+  lastTouched = null;
+  pushUndo(snaps, cmd.verb);
 }
 
 const candsBox = $("#cands");
 function clearCands(){ candsBox.innerHTML=""; candsBox.classList.remove("show"); }
 function askWhich(cmd, list){
+  const picks = list.slice(0,8).map(x=>x.t);
   candsBox.innerHTML = "";
-  candsBox.append(el("span",{class:"lbl", text:`어느 것을 ${cmd.verb}?`}));
-  for(const {t} of list.slice(0,5)){
+  candsBox.append(el("span",{class:"lbl", text:cmd.all ? `${cmd.verb} — 이것들?` : `어느 것을 ${cmd.verb}?`}));
+  if(picks.length>1) candsBox.append(el("button",{type:"button", class:"all",
+    text:`전부 ${picks.length}건 ${cmd.verb}`, onclick:()=>{
+      clearCands(); input.value=""; paintPreview(); applyMany(cmd, picks);
+    }}));
+  for(const t of picks){
     candsBox.append(el("button",{type:"button", text:t.title, title:LANE[t.lane].nm, onclick:()=>{
       clearCands(); input.value=""; paintPreview(); applyCommand(cmd, t);
     }}));
@@ -940,6 +1002,7 @@ function askWhich(cmd, list){
 function runCommand(raw){
   const cmd = readCommand(raw);
   if(!cmd) return false;
+  if(cmd.kind!=="purge"){ const c = cleanTarget(cmd.target); cmd.target = c.target; cmd.all = c.all; }
   clearCands();
   if(cmd.kind==="purge"){
     const gone = [...tasks.values()].filter(t=>t.lane!=="routine" && t.done);
@@ -954,7 +1017,12 @@ function runCommand(raw){
     showToast(cmd.target ? `"${cmd.target}" 에 맞는 항목이 없습니다` : "대상을 찾지 못했습니다");
     return true;
   }
-  if(hits.length===1 || hits[0].sc>=72 && hits[0].sc - hits[1].sc >= 14) applyCommand(cmd, hits[0].t);
+  if(cmd.all){                                   // 범위 표현이 있으면 전부가 대상 — 지우기 전에 보여준다
+    if(hits.length===1) applyCommand(cmd, hits[0].t);
+    else askWhich(cmd, hits);
+    return true;
+  }
+  if(hits.length===1 || (hits[0].sc>=74 && hits[0].sc - hits[1].sc >= 12)) applyCommand(cmd, hits[0].t);
   else askWhich(cmd, hits);
   return true;
 }
@@ -1068,22 +1136,32 @@ function paintChips(){
   LANES.forEach((l,i)=>box.append(el("button",{class:"chip", style:`--c:${l.c}`, "aria-pressed": ui.lane===l.id?"true":"false", title:`${l.nm} (⌘${i+1})`,
     onclick:()=>{ ui.lane=l.id; saveUi(); paintChips(); paintPreview(); input.focus(); }}, el("i",{}), el("span",{text:l.short}))));
 }
+function setFieldIcon(kind, danger){
+  const box = $("#fieldicon");
+  box.innerHTML = FICO[kind] || FICO.idle;
+  box.classList.toggle("on", kind!=="idle");
+  box.style.color = kind==="idle" ? "" : (danger ? "var(--danger)" : "var(--accent)");
+}
 function paintPreview(){
   const v = input.value.trim();
   const p = $("#preview");
-  if(!v){ p.classList.remove("show"); p.textContent=""; clearCands(); return; }
+  if(!v){ p.classList.remove("show"); p.textContent=""; setFieldIcon("idle"); clearCands(); return; }
   p.innerHTML = "";
   const cmd = readCommand(v);
   if(cmd){
+    setFieldIcon(cmd.kind, cmd.kind==="del" || cmd.kind==="purge");
     if(cmd.kind==="purge"){
       const n = [...tasks.values()].filter(t=>t.lane!=="routine" && t.done).length;
       p.append(el("span",{text:"→ "}), el("b",{class:"act danger", text:"끝낸 일 "+n+"건 정리"}));
     } else {
+      const c = cleanTarget(cmd.target); cmd.target = c.target; cmd.all = c.all;
       const hits = findTargets(cmd.target, poolFor(cmd.kind));
-      p.append(el("span",{text:"→ "}), el("b",{class:"act"+(cmd.kind==="del"?" danger":""), text:cmd.verb}),
+      p.append(el("span",{text:"→ "}), el("b",{class:"act"+(cmd.kind==="del"?" danger":""), text:cmd.verb + (c.all&&hits.length>1?` ${hits.length}건`:"")}),
         el("span",{text:"  "+(hits.length ? hits[0].t.title + (hits.length>1 ? ` 외 ${hits.length-1}` : "") : "맞는 항목 없음")}));
     }
   } else {
+    setFieldIcon("idle");
+    $("#fieldicon").classList.add("on");
     const parsed = parseInput(v.replace(/^\+\s*/,""), ui.lane);
     p.append(el("span",{text:"→ "}), el("b",{text:previewOf(parsed).join(" · ")}), el("span",{text:"  "+parsed.title}));
   }
@@ -1383,7 +1461,7 @@ setInterval(checkDay, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkDay(); });
 
 /* ───────── 켜기 ───────── */
-paintChips(); applyDense(); applyOpacity(); render();
+paintChips(); applyDense(); applyOpacity(); setFieldIcon("idle"); render();
 setStatus("저장소 연결 중", "");
 bootDb();
 bootDesktop();

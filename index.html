@@ -767,9 +767,18 @@ function mirror(){
 function saveUi(){ LS.set(K.ui, ui); }
 
 const chains = new Map();
+/* 아직 서버에 안 닿은 글. 이것이 있는 동안 들어오는 스냅샷은 그 항목을 덮지 않는다.
+   덮으면 방금 체크한 세부가 눈앞에서 도로 풀린다. */
+const inflight = new Map();
 function pushWrite(id, fn){
+  inflight.set(id, (inflight.get(id)||0) + 1);
   const prev = chains.get(id) || Promise.resolve();
-  const next = prev.then(fn).catch(e=>{ setStatus("저장 실패: "+(e&&e.message||"알 수 없음"), "off"); });
+  const next = prev.then(fn)
+    .catch(e=>{ setStatus("저장 실패: "+(e&&e.message||"알 수 없음"), "off"); })
+    .then(()=>{
+      const n = (inflight.get(id)||1) - 1;
+      if(n > 0) inflight.set(id, n); else inflight.delete(id);
+    });
   chains.set(id, next);
   return next;
 }
@@ -866,7 +875,8 @@ function syncDone(t){
 }
 /* 개수 칸 하나하나에 "무엇을 했는지"를 달 수 있다. log 는 count 와 길이를 맞춘다.
    비워 두면 그냥 숫자로만 센다. */
-function bump(t, d, label){
+function bump(t0, d, label){
+  const t = live(t0);
   if(!(t.target > 0)) return;
   const before = JSON.parse(JSON.stringify(t));
   const from = t.count || 0;
@@ -912,7 +922,13 @@ function setTarget(t, v, unit){
   pushUndo(before, n ? `개수 칸 ${n}${t.unit||""}` : "개수 칸 없앰");
   return true;
 }
-function toggleStep(t, i){
+/* 화면의 단추는 그려질 때의 객체를 붙들고 있다. 그 사이에 동기화가 한 번 돌면
+   그 객체는 이미 tasks 에서 밀려난 헌 것이다. 헌 것을 고쳐 저장하면 그 사이의
+   변화가 날아간다. 그래서 만지기 직전에 늘 살아 있는 쪽을 다시 집는다. */
+const live = (t)=> (t && tasks.get(t.id)) || t;
+
+function toggleStep(t0, i){
+  const t = live(t0);
   if(!(t.steps && t.steps[i])) return;
   const before = JSON.parse(JSON.stringify(t));
   t.steps[i].done = !t.steps[i].done;
@@ -964,7 +980,8 @@ function setDone(t, want){
   }
   save(t);
 }
-function toggle(t){
+function toggle(t0){
+  const t = live(t0);
   const before = JSON.parse(JSON.stringify(t));
   setDone(t, !isDone(t));
   lastTouched = t.id;
@@ -1215,7 +1232,26 @@ const HINTS = {
   goal:"이번 분기에 이뤄야 하는 것. 하나씩만 올려 두는 게 낫습니다.",
 };
 
+/* 세부 체크박스가 눌렸다 안 눌렸다 한 진짜 까닭.
+   저장할 때마다 render() 가 목록을 통째로 새로 만든다. 그런데 브라우저는
+   누른 곳과 뗀 곳이 **같은 마디**일 때만 click 을 낸다. 누르고 떼는 사이에
+   DOM 이 갈려 버리면 click 이 아예 안 난다. 저장 -> 다시 그리기 -> 서버 메아리 ->
+   또 다시 그리기가 겹치면서 손가락 밑의 네모가 수시로 바뀌고 있었다.
+   그래서 손을 대고 있는 동안에는 그리기를 미뤄 둔다. click 이 난 뒤에 그린다. */
+let holdAt = 0, renderWanted = false;
+const holding = ()=> holdAt && (Date.now() - holdAt) < 2000;   // 손을 놓친 경우의 안전장치
+addEventListener("pointerdown", ()=>{ holdAt = Date.now(); }, true);
+function release(){
+  holdAt = 0;
+  if(renderWanted){ renderWanted = false; render(); }
+}
+// click 은 pointerup 다음에 난다. 90ms 뒤에 그려야 그 click 을 잡아먹지 않는다.
+addEventListener("pointerup", ()=>setTimeout(release, 90), true);
+addEventListener("pointercancel", release, true);
+addEventListener("dragend", release, true);
+
 function render(){
+  if(holding()){ renderWanted = true; return; }
   const now = new Date();
   $("#today").innerHTML = "";
   $("#today").append(el("span",{text:`${now.getMonth()+1}월 ${now.getDate()}일 `}), el("b",{text:WD[now.getDay()]}));
@@ -2558,6 +2594,7 @@ async function bootDb(){
     setStatus("이 기기에만 저장 중 (로그인하면 Claude와 동기화)", "local");
     return;
   }
+  let lastSnapSig = "";
   db.collection("tasks").onSnapshot((snap)=>{
     if(!snap.metadata.fromCache){ loadedOnce = true; dbLive = true; clearTimeout(timer); }
     const keep = new Map();
@@ -2568,8 +2605,14 @@ async function bootDb(){
       if(o && typeof o.title === "string" && o.title.trim()) next.set(d.id, Object.assign({}, o, {id:d.id, lane: LANE[o.lane] ? o.lane : "must"}));
     }
     for(const [id,t] of keep) if(!next.has(id)) next.set(id,t);
+    for(const id of inflight.keys()){ const mine = tasks.get(id); if(mine) next.set(id, mine); }
+    // 내 글이 되돌아온 메아리는 그냥 흘린다. 똑같은 그림을 다시 그릴 까닭이 없다.
+    const sig = JSON.stringify([...next.keys()].sort().map(k=>[k,next.get(k)]));
+    const same = (sig === lastSnapSig);
+    lastSnapSig = sig;
     tasks = next;
-    mirror(); render();
+    mirror();
+    if(!same) render();
     setStatus(dbLive ? "Claude와 동기화됨" : "불러오는 중", dbLive ? "live" : "");
     offerSyncLocal();
     if(dbLive) backfillTargets();

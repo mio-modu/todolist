@@ -261,6 +261,20 @@ input,select,textarea{font:inherit;color:inherit}
 .toast .sp{flex:1}
 .toast button{color:var(--accent);font-weight:600;font-size:12px}
 
+.mic{flex:0 0 auto;width:24px;height:24px;border-radius:6px;display:none;place-items:center;color:var(--muted)}
+.mic.show{display:grid}
+.mic:hover{background:var(--surface-2);color:var(--ink)}
+.mic.live{color:var(--danger);background:rgba(255,122,122,.13)}
+.mic svg{width:13px;height:13px;display:block}
+.cands{display:none;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center}
+.cands.show{display:flex}
+.cands .lbl{font-family:var(--font-mono);font-size:10.5px;color:var(--muted)}
+.cands button{max-width:100%;padding:3px 8px;border-radius:6px;border:1px solid var(--line);
+  font-size:11.5px;color:var(--surface-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cands button:hover{border-color:var(--accent);color:var(--accent)}
+.preview b.act{color:var(--accent)}
+.preview b.danger{color:var(--danger)}
+
 /* 촘촘 모드 — 같은 정보를 더 작은 면적에 */
 body.dense{font-size:12.5px}
 body.dense .topbar{height:32px}
@@ -314,11 +328,15 @@ body.dense .today,body.dense .left-count{font-size:11px}
   <section class="compose">
     <div class="field">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
-      <input id="new" type="text" autocomplete="off" spellcheck="false" placeholder="할 일을 쓰고 Enter — 매일 9시, 내일, 금요일">
+      <input id="new" type="text" autocomplete="off" spellcheck="false" placeholder="적으면 추가 · '정산 빼줘' '샘플 끝냈어' 도 됩니다">
+      <button class="mic" id="btn-mic" title="말로 입력 (한 번 더 누르면 처리)" aria-pressed="false">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="5.6" y="1.8" width="4.8" height="7.6" rx="2.4"/><path d="M3.3 7.4a4.7 4.7 0 009.4 0M8 12.1v2.1"/></svg>
+      </button>
       <span class="kbd" id="addkbd">⌘K</span>
     </div>
     <div class="chips" id="chips" role="group" aria-label="갈래 고르기"></div>
     <div class="preview" id="preview"></div>
+    <div class="cands" id="cands"></div>
   </section>
 
   <div class="banner" id="banner">
@@ -507,6 +525,7 @@ let tasks = new Map(Object.entries(LS.get(K.tasks,{})));
 let ui = Object.assign({lane:"must", collapsed:{}, showDone:false, opacity:84, ghost:false, dense:false, focus:false}, LS.get(K.ui,{}));
 let localOnly = new Set(LS.get(K.local,[]));
 let db = null, user = null, desktop = null, dbLive = false, loadedOnce = false;
+let lastTouched = null;
 let undoStack = [];
 
 function mirror(){
@@ -554,6 +573,7 @@ function addFromInput(raw){
     source: "widget", order: Date.now(), createdAt: now, updatedAt: now,
   };
   save(t);
+  lastTouched = t.id;
   flash(t.id);
   return t;
 }
@@ -574,17 +594,20 @@ function toggle(t){
     t.doneAt = t.done ? new Date().toISOString() : null;
   }
   save(t);
+  lastTouched = t.id;
   pushUndo(before, isDone(t) ? "끝냄" : "되살림");
 }
-function pushUndo(before, what){
-  undoStack.push(before);
+function pushUndo(items, what){
+  const group = Array.isArray(items) ? items : [items];
+  if(!group.length) return;
+  undoStack.push(group);
   if(undoStack.length>20) undoStack.shift();
-  showToast(`${before.title} — ${what}`);
+  showToast(group.length===1 ? `${group[0].title} — ${what}` : `${group.length}건 — ${what}`);
 }
 function undo(){
-  const b = undoStack.pop();
-  if(!b) return;
-  save(b);
+  const group = undoStack.pop();
+  if(!group) return;
+  for(const b of group) save(b);
   hideToast();
 }
 
@@ -795,7 +818,7 @@ function openRowSheet(t){
         t.remindAt = time.value ? `${t.due||todayStr()}T${time.value}` : null;
         const pick = [...picks.children].findIndex(b=>b.getAttribute("aria-pressed")==="true");
         if(pick>=0) t.lane = LANES[pick].id;
-        undoStack.push(before);
+        undoStack.push([before]);
         save(t); closeSheet();
       }}),
       el("button",{text:t.pinned?"고정 해제":"고정", onclick:()=>{ t.pinned=!t.pinned; save(t); closeSheet(); }}),
@@ -805,6 +828,135 @@ function openRowSheet(t){
       }}),
     ));
   });
+}
+
+
+/* ───────── 명령 해석 ── 같은 칸에서 빼기·끝내기·미루기·옮기기 ───────── */
+const DEICTIC = /^(이것|이거|그것|그거|저것|저거|방금|그|이|저)\s*$/;
+const CMDS = [
+  {k:"unpin",  re:/\s*(?:고정|핀)\s*(?:해제|풀어줘|풀어|빼줘|빼)\s*$/,                      verb:"고정 해제"},
+  {k:"pin",    re:/\s*(?:고정해줘|고정|핀\s*꽂아줘|핀)\s*$/,                                 verb:"고정"},
+  {k:"undone", re:/\s*(?:안\s*했어|안했어|되돌려줘|되돌려|되살려줘|되살려|복구해줘|복구|체크\s*해제|미완료로?)\s*$/, verb:"되살림"},
+  {k:"done",   re:/\s*(?:다\s*끝냈어|끝냈어|끝냈다|끝냄|끝났어|완료했어|완료|다\s*했어|다했어|했어|했다|체크해줘|체크|해치웠어)\s*$/, verb:"끝냄"},
+  {k:"del",    re:/\s*(?:빼줘|빼기|빼|지워줘|지워|삭제해줘|삭제해|삭제|없애줘|없애|제외해줘|제외해|제외|취소해줘|취소)\s*$/, verb:"뺌"},
+];
+const PURGE = /^\s*(?:끝낸|완료된|완료|다\s*한|한)\s*(?:것|거|일|거들|것들)?\s*(?:다|전부|모두|싹)?\s*(?:지워줘|지워|삭제해줘|삭제|정리해줘|정리|치워줘|치워)\s*$/;
+const LANE_WORDS = [[/루틴|매일|정기/,"routine"],[/해야|할\s*일/,"must"],[/하고\s*싶|하고싶|위시/,"want"],[/목표|이뤄/,"goal"]];
+const MOVE_RE = /\s*(루틴|매일|정기|해야|하고\s*싶은?|하고싶|목표)\s*(?:으)?로\s*(?:옮겨줘|옮겨|보내줘|보내|바꿔줘|바꿔|넣어줘|넣어)?\s*$/;
+const DATE_RE = /\s*(오늘|내일|모레|다음\s*주|이번\s*주\s*[일월화수목금토]요일|[일월화수목금토]요일|\d{1,2}[\/.]\d{1,2}|\d{1,2}월\s?\d{1,2}일)\s*(?:으)?로\s*(?:미뤄줘|미뤄|옮겨줘|옮겨|바꿔줘|바꿔|잡아줘|잡아)?\s*$/;
+const CLEARDATE_RE = /\s*(?:기한|날짜|마감)\s*(?:을|를)?\s*(?:없애줘|없애|지워줘|지워|빼줘|빼)\s*$/;
+
+function stripParticle(t){ return String(t).replace(/\s*(?:은|는|이|가|을|를|도|만|좀|의)\s*$/,"").trim(); }
+
+function readCommand(raw){
+  let t = String(raw).replace(/\s+/g," ").trim();
+  if(!t) return null;
+  if(t.startsWith("+")) return null;                 // + 로 시작하면 무조건 추가
+  if(PURGE.test(t)) return {kind:"purge", verb:"끝낸 일 정리"};
+  let m;
+  if((m = t.match(CLEARDATE_RE))) return {kind:"cleardate", verb:"기한 없앰", target:stripParticle(t.slice(0,m.index))};
+  if((m = t.match(MOVE_RE))){
+    const w = m[1];
+    const lane = (LANE_WORDS.find(([re])=>re.test(w))||[])[1];
+    if(lane) return {kind:"move", lane, verb:LANE[lane].short+"(으)로 옮김", target:stripParticle(t.slice(0,m.index))};
+  }
+  if((m = t.match(DATE_RE))){
+    const p = parseInput(m[1]+" x", "must");
+    if(p.due) return {kind:"date", due:p.due, verb:dueLabel(p.due)+"로 옮김", target:stripParticle(t.slice(0,m.index))};
+  }
+  for(const c of CMDS){
+    const hit = t.match(c.re);
+    if(hit && hit.index > 0){
+      const target = stripParticle(t.slice(0, hit.index));
+      if(target) return {kind:c.k, verb:c.verb, target};
+    }
+    if(hit && hit.index === 0 && DEICTIC.test("이거")) { /* 목적어 없는 명령은 아래에서 처리 */ }
+  }
+  for(const c of CMDS){                                 // "빼줘" 처럼 목적어가 없는 경우
+    if(new RegExp("^"+c.re.source.replace(/^\\s\*/,"")).test(t) && t.replace(c.re,"").trim()==="")
+      return {kind:c.k, verb:c.verb, target:""};
+  }
+  return null;
+}
+
+const normTitle = (x)=>String(x).toLowerCase().replace(/\s+/g,"");
+function findTargets(phrase, pool){
+  if(DEICTIC.test(String(phrase).trim()) || !String(phrase).trim()){
+    const t = lastTouched && tasks.get(lastTouched);
+    return t && pool.includes(t) ? [{t, sc:100}] : pool.slice(-6).reverse().map(t=>({t, sc:40}));
+  }
+  const q = normTitle(phrase);
+  const toks = String(phrase).split(/\s+/).filter(x=>x.length>1);
+  return pool.map(t=>{
+    const n = normTitle(t.title);
+    let sc = 0;
+    if(n===q) sc = 100;
+    else if(n.includes(q)) sc = 72 + Math.min(18, q.length*2);
+    else if(q.includes(n)) sc = 66;
+    else if(toks.length){
+      const hit = toks.filter(x=>n.includes(normTitle(x))).length;
+      sc = (hit/toks.length)*55 + (hit?10:0);
+    }
+    return {t, sc};
+  }).filter(x=>x.sc>=32).sort((a,b)=>b.sc-a.sc);
+}
+function poolFor(kind){
+  const all = [...tasks.values()];
+  if(kind==="undone") return all.filter(isDone);
+  if(kind==="done") return all.filter(t=>!isDone(t));
+  return all;
+}
+
+function applyCommand(cmd, t){
+  const before = JSON.parse(JSON.stringify(t));
+  lastTouched = t.id;
+  if(cmd.kind==="del"){ remove(t.id); pushUndo(before, "뺌"); return; }
+  if(cmd.kind==="done" || cmd.kind==="undone"){
+    if(isDone(t)===(cmd.kind==="done")) { showToast(`${t.title} — 이미 ${cmd.kind==="done"?"끝난":"열린"} 항목입니다`); return; }
+    toggle(t); return;
+  }
+  if(cmd.kind==="pin") t.pinned = true;
+  else if(cmd.kind==="unpin") t.pinned = false;
+  else if(cmd.kind==="move") t.lane = cmd.lane;
+  else if(cmd.kind==="date"){ t.due = cmd.due; if(t.remindAt) t.remindAt = cmd.due+"T"+String(t.remindAt).slice(11,16); }
+  else if(cmd.kind==="cleardate"){ t.due = null; t.remindAt = null; }
+  save(t); flash(t.id); pushUndo(before, cmd.verb);
+}
+
+const candsBox = $("#cands");
+function clearCands(){ candsBox.innerHTML=""; candsBox.classList.remove("show"); }
+function askWhich(cmd, list){
+  candsBox.innerHTML = "";
+  candsBox.append(el("span",{class:"lbl", text:`어느 것을 ${cmd.verb}?`}));
+  for(const {t} of list.slice(0,5)){
+    candsBox.append(el("button",{type:"button", text:t.title, title:LANE[t.lane].nm, onclick:()=>{
+      clearCands(); input.value=""; paintPreview(); applyCommand(cmd, t);
+    }}));
+  }
+  candsBox.append(el("button",{type:"button", text:"취소", onclick:()=>{ clearCands(); input.focus(); }}));
+  candsBox.classList.add("show");
+}
+
+function runCommand(raw){
+  const cmd = readCommand(raw);
+  if(!cmd) return false;
+  clearCands();
+  if(cmd.kind==="purge"){
+    const gone = [...tasks.values()].filter(t=>t.lane!=="routine" && t.done);
+    if(!gone.length){ showToast("끝낸 일이 없습니다"); return true; }
+    const snap = gone.map(t=>JSON.parse(JSON.stringify(t)));
+    for(const t of gone) remove(t.id);
+    pushUndo(snap, "정리함");
+    return true;
+  }
+  const hits = findTargets(cmd.target, poolFor(cmd.kind));
+  if(!hits.length){
+    showToast(cmd.target ? `"${cmd.target}" 에 맞는 항목이 없습니다` : "대상을 찾지 못했습니다");
+    return true;
+  }
+  if(hits.length===1 || hits[0].sc>=72 && hits[0].sc - hits[1].sc >= 14) applyCommand(cmd, hits[0].t);
+  else askWhich(cmd, hits);
+  return true;
 }
 
 /* ───────── Claude 연동 안내 ───────── */
@@ -829,6 +981,17 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
     <code>매주 월수금 러닝</code> → 루틴 · 월·수·금<br>
     <code>12/24 데모 영상 녹화</code> → 해야 · 12월 24일<br>
     <code>#하고싶 교토 3박</code> → 하고 싶은 일`}));
+  body.append(el("div",{class:"hr"}));
+  body.append(el("div",{html:`<b>같은 칸에서 빼고 고치기</b><br>
+    <code>정산 빼줘</code> · <code>샘플 확인 끝냈어</code> · <code>이거 지워</code><br>
+    <code>모바일 점검 금요일로</code> · <code>러닝 루틴으로</code> · <code>정산 고정</code><br>
+    <code>끝낸 거 다 지워</code> — 완료된 항목 일괄 정리<br>
+    비슷한 게 여럿이면 후보를 띄워 고르게 합니다. 전부 <code>⌘Z</code> 로 되돌아갑니다.<br>
+    할 일 제목이 명령어와 겹치면 앞에 <code>+</code> 를 붙이세요.`}));
+  body.append(el("div",{class:"hr"}));
+  body.append(el("div",{html:`<b>말로 입력</b><br>
+    입력칸 오른쪽 마이크를 누르고 말한 뒤 다시 누르면 그대로 처리됩니다.<br>
+    브라우저 탭과 Claude 앱 메인 창에서 열립니다. 설치한 위젯 창에서는 마이크가 제공되지 않습니다.`}));
   body.append(el("div",{class:"hr"}));
   body.append(el("div",{html:`<b>단축키</b><br>
     <code>⌘K</code> / <code>Ctrl+K</code> 입력창으로<br>
@@ -908,21 +1071,36 @@ function paintChips(){
 function paintPreview(){
   const v = input.value.trim();
   const p = $("#preview");
-  if(!v){ p.classList.remove("show"); p.textContent=""; return; }
-  const parsed = parseInput(v, ui.lane);
+  if(!v){ p.classList.remove("show"); p.textContent=""; clearCands(); return; }
   p.innerHTML = "";
-  p.append(el("span",{text:"→ "}), el("b",{text:previewOf(parsed).join(" · ")}), el("span",{text:"  "+parsed.title}));
+  const cmd = readCommand(v);
+  if(cmd){
+    if(cmd.kind==="purge"){
+      const n = [...tasks.values()].filter(t=>t.lane!=="routine" && t.done).length;
+      p.append(el("span",{text:"→ "}), el("b",{class:"act danger", text:"끝낸 일 "+n+"건 정리"}));
+    } else {
+      const hits = findTargets(cmd.target, poolFor(cmd.kind));
+      p.append(el("span",{text:"→ "}), el("b",{class:"act"+(cmd.kind==="del"?" danger":""), text:cmd.verb}),
+        el("span",{text:"  "+(hits.length ? hits[0].t.title + (hits.length>1 ? ` 외 ${hits.length-1}` : "") : "맞는 항목 없음")}));
+    }
+  } else {
+    const parsed = parseInput(v.replace(/^\+\s*/,""), ui.lane);
+    p.append(el("span",{text:"→ "}), el("b",{text:previewOf(parsed).join(" · ")}), el("span",{text:"  "+parsed.title}));
+  }
   p.classList.add("show");
+}
+function submitInput(){
+  const v = input.value;
+  if(!v.trim()) return;
+  if(runCommand(v)){ input.value=""; paintPreview(); return; }
+  if(addFromInput(v.replace(/^\+\s*/,""))){ input.value=""; paintPreview(); }
 }
 input.addEventListener("input", paintPreview);
 input.addEventListener("keydown",(e)=>{
   if(e.key==="Enter" && !e.isComposing){
     e.preventDefault();
-    const v = input.value;
-    if(!v.trim()) return;
-    const t = addFromInput(v);
-    if(t){ input.value=""; paintPreview(); }
-  } else if(e.key==="Escape"){ input.value=""; paintPreview(); input.blur(); }
+    submitInput();
+  } else if(e.key==="Escape"){ input.value=""; paintPreview(); clearCands(); input.blur(); }
 });
 document.addEventListener("keydown",(e)=>{
   const meta = e.metaKey || e.ctrlKey;
@@ -970,6 +1148,58 @@ function drawTrayIcon(){
   c.lineWidth=4.2; c.beginPath(); c.moveTo(13,22.5); c.lineTo(19.5,29); c.lineTo(31,16); c.stroke();
   return cv.toDataURL("image/png");
 }
+
+
+/* ───────── 말로 입력 ───────── */
+let dict = null, voiceBase = "", voicePartial = "";
+const micBtn = $("#btn-mic");
+function paintVoice(){
+  const p = $("#preview");
+  if(!voicePartial) { paintPreview(); return; }
+  p.innerHTML = "";
+  p.append(el("span",{text:"듣는 중 "}), el("b",{text:voicePartial}));
+  p.classList.add("show");
+}
+async function bootVoice(){
+  dict = await claude.use("dictation").catch(()=>null);
+  if(!dict) return;
+  micBtn.classList.add("show");
+  dict.onPartial(({text})=>{ voicePartial = text || ""; paintVoice(); });
+  dict.onFinal(({text})=>{
+    voicePartial = "";
+    const joined = (voiceBase + (text||"")).replace(/\s+/g," ").trimStart();
+    input.value = joined; voiceBase = joined;
+    paintPreview();
+  });
+  dict.onState(({state, reason})=>{
+    const live = state==="listening" || state==="starting";
+    micBtn.classList.toggle("live", live);
+    micBtn.setAttribute("aria-pressed", live?"true":"false");
+    if(state!=="idle") return;
+    voicePartial = "";
+    if(reason==="stopped" || reason==="viewer_stopped" || reason==="time_limit"){
+      if(input.value.trim()) submitInput();
+    } else if(reason==="not_granted"){
+      micBtn.classList.remove("show"); showToast("마이크를 쓸 수 없습니다 — 타자로 쓰세요");
+    } else if(reason==="unavailable"){
+      micBtn.classList.remove("show");
+    } else if(reason==="rate_limited"){
+      showToast("잠시 뒤에 다시 눌러 주세요");
+    }
+    paintPreview();
+  });
+}
+micBtn.addEventListener("click", ()=>{
+  if(!dict) return;
+  if(dict.active()){ dict.stop().catch(()=>{}); return; }
+  voiceBase = input.value.trim() ? input.value.replace(/\s+$/,"")+" " : "";
+  dict.start().catch((e)=>{
+    const code = (e && e.code) || "";
+    if(code==="not_granted"){ micBtn.classList.remove("show"); showToast("마이크를 쓸 수 없습니다 — 타자로 쓰세요"); }
+    else if(code==="unavailable"){ micBtn.classList.remove("show"); }
+    else showToast("말로 입력을 시작하지 못했습니다");
+  });
+});
 
 /* ───────── 데스크톱 앱 통합 ───────── */
 const WOPTS = {frame:false, transparent:true, alwaysOnTop:true, resizable:true, movable:true,
@@ -1157,6 +1387,7 @@ paintChips(); applyDense(); applyOpacity(); render();
 setStatus("저장소 연결 중", "");
 bootDb();
 bootDesktop();
+bootVoice();
 </script>
 </body>
 </html>

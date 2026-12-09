@@ -422,6 +422,13 @@ function parseInput(raw, fallbackLane){
   let t = " "+String(raw).replace(/\s+/g," ").trim()+" ";
   const o = {lane:fallbackLane, repeat:null, repeatDays:null, due:null, time:null, pri:0};
   const eat = (re)=>{ const m = t.match(re); if(m){ t = (t.slice(0,m.index)+" "+t.slice(m.index+m[0].length)); } return m; };
+  // 낱말 양옆을 공백뿐 아니라 쉼표·마침표·괄호까지 인정한다. "오늘," 도 날짜로 읽힌다.
+  const B = "[\\s,.·、;:!?~()\\[\\]{}\"'\u2026]";
+  const eatB = (src)=>{                      // 양옆 부호는 건드리지 않고 낱말만 걷어낸다
+    const m = t.match(new RegExp("(?<="+B+")(?:"+src+")(?="+B+")"));
+    if(m){ t = (t.slice(0,m.index)+" "+t.slice(m.index+m[0].length)); }
+    return m;
+  };
 
   const tagged = eat(/[#/](루틴|매일|해야|하고싶은?|하고싶|목표)\s/);
   if(tagged){
@@ -429,21 +436,21 @@ function parseInput(raw, fallbackLane){
     o.lane = (w==="루틴"||w==="매일") ? "routine" : w==="해야" ? "must" : w==="목표" ? "goal" : "want";
     if(w==="매일") o.repeat = "daily";
   }
-  if(eat(/\s매일\s/)){ o.repeat="daily"; o.lane="routine"; }
-  else if(eat(/\s(평일|주중|월~금)\s/)){ o.repeat="weekdays"; o.lane="routine"; }
-  else if(eat(/\s주말\s/)){ o.repeat="weekly"; o.repeatDays=[0,6]; o.lane="routine"; }
+  if(eatB("매일")){ o.repeat="daily"; o.lane="routine"; }
+  else if(eatB("평일|주중|월~금")){ o.repeat="weekdays"; o.lane="routine"; }
+  else if(eatB("주말")){ o.repeat="weekly"; o.repeatDays=[0,6]; o.lane="routine"; }
   else {
-    const m = eat(/\s매주\s?([일월화수목금토]+)(요일)?\s/);
+    const m = eatB("매주\\s?([일월화수목금토]+)(요일)?");
     if(m){ o.repeat="weekly"; o.repeatDays=[...new Set([...m[1]].map(c=>WD.indexOf(c)))].sort(); o.lane="routine"; }
-    else if(eat(/\s매주\s/)){ o.repeat="weekly"; o.repeatDays=[new Date().getDay()]; o.lane="routine"; }
+    else if(eatB("매주")){ o.repeat="weekly"; o.repeatDays=[new Date().getDay()]; o.lane="routine"; }
   }
 
   const base = new Date();
   let m;
-  if(eat(/\s오늘\s/)) o.due = todayStr();
-  else if(eat(/\s내일\s/)) o.due = toStr(addDays(base,1));
-  else if(eat(/\s모레\s/)) o.due = toStr(addDays(base,2));
-  else if((m = eat(/\s(\d{1,2})[/.](\d{1,2})\s/))){
+  if(eatB("오늘(?:까지|안에|중에)?")) o.due = todayStr();
+  else if(eatB("내일(?:까지|안에|중에)?")) o.due = toStr(addDays(base,1));
+  else if(eatB("모레(?:까지|안에)?")) o.due = toStr(addDays(base,2));
+  else if((m = eatB("(\\d{1,2})[/.](\\d{1,2})(?:까지)?"))){
     const mo=+m[1], da=+m[2];
     if(mo>=1&&mo<=12&&da>=1&&da<=31){
       let y = base.getFullYear();
@@ -451,13 +458,13 @@ function parseInput(raw, fallbackLane){
       o.due = toStr(new Date(y,mo-1,da));
     }
   }
-  else if((m = eat(/\s(\d{1,2})월\s?(\d{1,2})일\s/))){
+  else if((m = eatB("(\\d{1,2})월\\s?(\\d{1,2})일(?:까지)?"))){
     const mo=+m[1], da=+m[2];
     let y = base.getFullYear();
     if(new Date(y,mo-1,da) < addDays(base,-1)) y++;
     o.due = toStr(new Date(y,mo-1,da));
   }
-  else if((m = eat(/\s(다음\s?주|이번\s?주)?\s?([일월화수목금토])요일\s/)) || (m = eat(/\s(다음\s?주|이번\s?주)\s?([일월화수목금토])\s/))){
+  else if((m = eatB("(다음\\s?주|이번\\s?주)?\\s?([일월화수목금토])요일(?:까지|에|안에)?")) || (m = eatB("(다음\\s?주|이번\\s?주)\\s?([일월화수목금토])"))){
     const want = WD.indexOf(m[2]);
     const dow = base.getDay();
     const monThis = addDays(base, dow===0 ? -6 : 1-dow);
@@ -468,23 +475,25 @@ function parseInput(raw, fallbackLane){
     else { d = addDays(base,1); while(d.getDay()!==want) d = addDays(d,1); }
     o.due = toStr(d);
   }
-  if(eat(/\s다음\s?주\s/) && !o.due) o.due = toStr(addDays(base,7));
+  if(eatB("다음\\s?주") && !o.due) o.due = toStr(addDays(base,7));
 
-  if((m = eat(/\s(오전|오후|아침|저녁|밤)?\s?(\d{1,2})시\s?(\d{1,2})?분?\s/))){
+  if((m = eatB("(오전|오후|아침|저녁|밤)?\\s?(\\d{1,2})시\\s?(\\d{1,2})?분?"))){
     let h = +m[2]; const mi = m[3]?+m[3]:0;
     if(/오후|저녁|밤/.test(m[1]||"") && h<12) h += 12;
     if(/오전|아침/.test(m[1]||"") && h===12) h = 0;
     if(h<24 && mi<60) o.time = `${pad(h)}:${pad(mi)}`;
-  } else if((m = eat(/\s(\d{1,2}):(\d{2})\s/))){
+  } else if((m = eatB("(\\d{1,2}):(\\d{2})"))){
     if(+m[1]<24 && +m[2]<60) o.time = `${pad(+m[1])}:${pad(+m[2])}`;
   }
 
-  if((m = eat(/\s(!{1,3})\s/))) o.pri = m[1].length;
+  if((m = t.match(/(!{1,3})\s*$/))){ o.pri = m[1].length; t = t.slice(0, m.index)+" "; }
   if(/중요|급함|긴급/.test(t)) o.pri = Math.max(o.pri,1);
   if(/하고\s?싶|해보고\s?싶|언젠가|버킷/.test(t) && !tagged) o.lane = "want";
   if(/목표|달성|이뤄|끝내자|까지 완성/.test(t) && !tagged && o.lane!=="routine") o.lane = "goal";
 
-  const title = t.replace(/\s+/g," ").trim() || String(raw).trim();
+  t = t.replace(/\s+([,.;:、·])(?=\s|$)/g, "")      // 낱말이 빠져 홀로 남은 부호
+       .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, " ");  // 빈 괄호
+  const title = t.replace(/\s+/g," ").trim().replace(/^[,.;:·\s]+|[,.;:·\s]+$/g,"") || String(raw).trim();
   return {...o, title};
 }
 function previewOf(p){
@@ -536,7 +545,7 @@ function isLate(t){ return t.lane!=="routine" && !t.done && t.due && dayDiff(t.d
 
 /* ───────── 상태 ───────── */
 let tasks = new Map(Object.entries(LS.get(K.tasks,{})));
-let ui = Object.assign({lane:"must", collapsed:{}, showDone:false, opacity:84, ghost:false, dense:false, focus:false}, LS.get(K.ui,{}));
+let ui = Object.assign({lane:"must", collapsed:{}, showDone:false, opacity:84, ghost:false, dense:false, focus:false, corner:"top_right", snapOnOpen:true}, LS.get(K.ui,{}));
 let localOnly = new Set(LS.get(K.local,[]));
 let db = null, user = null, desktop = null, dbLive = false, loadedOnce = false;
 let lastTouched = null;
@@ -995,6 +1004,9 @@ function askWhich(cmd, list){
       clearCands(); input.value=""; paintPreview(); applyCommand(cmd, t);
     }}));
   }
+  if(sample) candsBox.append(el("button",{type:"button", text:"Claude에게 맡기기", onclick:()=>{
+    const q = cmd.raw || input.value; clearCands(); input.value=""; askClaude(q);
+  }}));
   candsBox.append(el("button",{type:"button", text:"취소", onclick:()=>{ clearCands(); input.focus(); }}));
   candsBox.classList.add("show");
 }
@@ -1002,6 +1014,7 @@ function askWhich(cmd, list){
 function runCommand(raw){
   const cmd = readCommand(raw);
   if(!cmd) return false;
+  cmd.raw = raw;
   if(cmd.kind!=="purge"){ const c = cleanTarget(cmd.target); cmd.target = c.target; cmd.all = c.all; }
   clearCands();
   if(cmd.kind==="purge"){
@@ -1014,7 +1027,8 @@ function runCommand(raw){
   }
   const hits = findTargets(cmd.target, poolFor(cmd.kind));
   if(!hits.length){
-    showToast(cmd.target ? `"${cmd.target}" 에 맞는 항목이 없습니다` : "대상을 찾지 못했습니다");
+    if(sample) askClaude(raw);
+    else showToast(cmd.target ? `"${cmd.target}" 에 맞는 항목이 없습니다` : "대상을 찾지 못했습니다");
     return true;
   }
   if(cmd.all){                                   // 범위 표현이 있으면 전부가 대상 — 지우기 전에 보여준다
@@ -1093,9 +1107,21 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
   acts0.append(el("button",{class:"copy", text:(ui.focus?"전체 보기":"오늘 할 것만 보기"), onclick:(e)=>{ ui.focus=!ui.focus; saveUi(); render(); e.currentTarget.textContent = ui.focus?"전체 보기":"오늘 할 것만 보기"; }}));
   const inApp = !!(desktop && desktop.window);
   if(inApp){
-    acts.append(el("button",{class:"copy", text:"작게 (320×520) · 오른쪽 위", onclick:()=>desktop.window.place({anchor:"top_right", margin:20, width:320, height:520}).catch(()=>{})}));
-    acts.append(el("button",{class:"copy", text:"보통 (360×620)", onclick:()=>desktop.window.place({anchor:"top_right", margin:20, width:360, height:620}).catch(()=>{})}));
-    acts.append(el("button",{class:"copy", text:"가늘고 길게 (290×720)", onclick:()=>desktop.window.place({pin:"top_right", width:290, height:720}).catch(()=>{})}));
+    const put = (w,h)=>{ const o={anchor: ui.corner||"top_right", margin:20}; if(w){o.width=w;o.height=h;} return desktop.window.place(o).catch(()=>{}); };
+    acts.append(el("button",{class:"copy", text:"화면 안으로 되돌리기", onclick:()=>put().then(()=>showToast("제자리로 옮겼습니다"))}));
+    acts.append(el("button",{class:"copy", text:"작게 (320×520)", onclick:()=>put(320,520)}));
+    acts.append(el("button",{class:"copy", text:"보통 (360×620)", onclick:()=>put(360,620)}));
+    acts.append(el("button",{class:"copy", text:"가늘고 길게 (290×720)", onclick:()=>put(290,720)}));
+    const corners = [["top_right","오른쪽 위"],["top_left","왼쪽 위"],["bottom_right","오른쪽 아래"],["bottom_left","왼쪽 아래"]];
+    acts.append(el("div",{class:"lanepick"}, corners.map(([k,label])=>el("button",{type:"button", text:label, style:"--c:var(--accent)",
+      "aria-pressed": (ui.corner||"top_right")===k ? "true":"false",
+      onclick:(e)=>{ ui.corner=k; saveUi(); [...e.currentTarget.parentNode.children].forEach(b=>b.setAttribute("aria-pressed","false"));
+        e.currentTarget.setAttribute("aria-pressed","true"); put(); }}))));
+    acts.append(el("button",{class:"copy", text:(ui.snapOnOpen===false?"열 때 제자리로 — 꺼짐":"열 때 제자리로 — 켜짐"), onclick:(e)=>{
+      ui.snapOnOpen = ui.snapOnOpen===false; saveUi();
+      e.currentTarget.textContent = ui.snapOnOpen===false?"열 때 제자리로 — 꺼짐":"열 때 제자리로 — 켜짐";
+      showToast(ui.snapOnOpen===false?"마지막 위치를 그대로 씁니다":"열 때마다 화면 안으로 되돌립니다");
+    }}));
     acts.append(el("button",{class:"copy", text:"모든 화면에 표시", onclick:()=>desktop.window.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true}).then(()=>showToast("모든 화면에 표시합니다")).catch(e=>showToast("안 됩니다: "+e.message))}));
     if(shortcutsOn) acts.append(el("button",{class:"copy", text:"유령 모드 (클릭 통과, Alt+Shift+G로 해제)", onclick:()=>setGhost(true)}));
     acts.append(el("button",{class:"copy", text:"권한 설정 열기", onclick:()=>desktop.permissions.manage().catch(e=>showToast("안 됩니다: "+e.message))}));
@@ -1159,6 +1185,9 @@ function paintPreview(){
       p.append(el("span",{text:"→ "}), el("b",{class:"act"+(cmd.kind==="del"?" danger":""), text:cmd.verb + (c.all&&hits.length>1?` ${hits.length}건`:"")}),
         el("span",{text:"  "+(hits.length ? hits[0].t.title + (hits.length>1 ? ` 외 ${hits.length-1}` : "") : "맞는 항목 없음")}));
     }
+  } else if(!v.startsWith("+") && sample && smells(v)){
+    setFieldIcon("move");
+    p.append(el("span",{text:"→ "}), el("b",{class:"act", text:"Claude에게 맡김"}), el("span",{text:"  규칙으로는 못 읽는 말"}));
   } else {
     setFieldIcon("idle");
     $("#fieldicon").classList.add("on");
@@ -1171,6 +1200,7 @@ function submitInput(){
   const v = input.value;
   if(!v.trim()) return;
   if(runCommand(v)){ input.value=""; paintPreview(); return; }
+  if(!v.trim().startsWith("+") && sample && smells(v)){ input.value=""; askClaude(v); return; }
   if(addFromInput(v.replace(/^\+\s*/,""))){ input.value=""; paintPreview(); }
 }
 input.addEventListener("input", paintPreview);
@@ -1199,7 +1229,11 @@ input.addEventListener("paste",(e)=>{
   input.value=""; paintPreview();
   showToast(`${Math.min(lines.length,30)}개 등록했습니다`);
 });
-$("#btn-hide").onclick = ()=>{ if(desktop && desktop.window) desktop.window.hide().catch(()=>{}); else showToast("앱으로 설치하면 숨길 수 있습니다"); };
+$("#btn-hide").onclick = ()=>{
+  if(!(desktop && desktop.window)){ showToast("앱으로 설치하면 숨길 수 있습니다"); return; }
+  if(!trayOn && !shortcutsOn) showToast("작업표시줄 아이콘으로 다시 엽니다");
+  desktop.window.hide().catch(()=>{});
+};
 
 /* ───────── 아이콘 그리기 ───────── */
 function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
@@ -1227,6 +1261,96 @@ function drawTrayIcon(){
   return cv.toDataURL("image/png");
 }
 
+
+
+/* ───────── 규칙이 못 알아들으면 Claude에게 맡긴다 ───────── */
+let sample = null;
+const SMELL = /(빼|지워|지울|삭제|없애|제외|미뤄|미룰|옮겨|옮길|고정|해제|정리|치워|취소|되살|복구|끝냈|끝낸|완료|체크|나눠|합쳐)/;
+const smells = (v)=> SMELL.test(String(v).slice(-14));
+function taskDigest(){
+  return [...tasks.values()].slice(0,80).map(t=>({
+    id:t.id, title:t.title, lane:t.lane, due:t.due||null, done:isDone(t), repeat:t.repeat||null,
+  }));
+}
+const VERB_OF = {del:"뺌", delete:"뺌", done:"끝냄", undone:"되살림", move:"옮김", date:"기한 옮김", pin:"고정", unpin:"고정 해제"};
+
+async function askClaude(raw){
+  if(!sample){ showToast("규칙으로는 못 알아들었습니다 — 조금 더 짧게 말해 보세요"); return; }
+  const p = $("#preview");
+  p.innerHTML = ""; p.append(el("span",{text:"Claude에게 맡기는 중…"})); p.classList.add("show");
+  const prompt = [
+    "너는 할 일 목록을 고치는 해석기다. 사용자의 말 한 마디를 읽고 목록에 무엇을 해야 하는지 JSON 하나로만 답해라.",
+    "",
+    "오늘: " + todayStr() + " (" + WD[new Date().getDay()] + "요일)",
+    "목록: " + JSON.stringify(taskDigest()),
+    "",
+    "사용자가 한 말: " + JSON.stringify(String(raw)),
+    "",
+    '답 형식(이 JSON 하나만): {"action":"add|delete|done|undone|move|date|pin|unpin|none","ids":["대상 id들"],"lane":"routine|must|want|goal","due":"YYYY-MM-DD 또는 null","add":[{"title":"","lane":"must","due":null,"repeat":null,"remindAt":null}],"say":"한 줄 설명"}',
+    "",
+    "규칙:",
+    "- 빼기·끝내기·옮기기 같은 조작이면 ids 에 해당하는 id 를 전부 넣는다. '관련된 거 다' 처럼 범위를 말하면 해당하는 것을 모두 넣는다.",
+    "- 새 할 일을 말한 것이면 action 을 add 로 하고 add 배열을 채운다. 여러 개를 말했으면 여러 개.",
+    "- lane 뜻: routine=매일·정기로 반복, must=해야 하는 일, want=하고 싶은 일, goal=이뤄야 하는 일.",
+    "- repeat 은 daily, weekdays, weekly 중 하나 또는 null.",
+    "- 목록에 없는 것을 지우라고 하면 action 을 none 으로 한다. 지어내지 않는다.",
+    "- 뜻을 모르겠으면 action 을 none 으로 하고 say 에 이유를 한 줄로 적는다.",
+    "- JSON 외에는 아무 말도 쓰지 않는다.",
+  ].join("\n");
+  try{
+    const r = await sample.json(prompt, {modelTier:"quick", cache:false});
+    applyClaudePlan(r);
+  }catch(e){
+    const code = (e && e.code) || "";
+    if(code==="not_granted" || code==="sampling_disabled" || code==="not_declared" || code==="capability_disabled"){
+      sample = null; showToast("Claude에게 맡기기가 꺼져 있습니다");
+    } else if(code==="rate_limited"){ showToast("Claude 호출이 몰렸습니다 — 잠시 뒤 다시"); }
+    else if(code==="cancelled"){ /* 조용히 */ }
+    else showToast("해석하지 못했습니다 — 조금 더 짧게 말해 보세요");
+  } finally { paintPreview(); }
+}
+
+function applyClaudePlan(r){
+  if(!r || typeof r!=="object"){ showToast("해석하지 못했습니다"); return; }
+  const action = String(r.action || "none");
+  if(action==="none"){ showToast(String(r.say || "무슨 뜻인지 알지 못했습니다").slice(0,120)); return; }
+  if(action==="add"){
+    const list = Array.isArray(r.add) ? r.add : [];
+    const made = [];
+    for(const a of list.slice(0,20)){
+      const title = String((a && a.title) || "").trim();
+      if(!title) continue;
+      const now = new Date().toISOString();
+      const t = {
+        id: uid(), title, lane: LANE[a.lane] ? a.lane : "must",
+        repeat: a.repeat || null, repeatDays: Array.isArray(a.repeatDays) ? a.repeatDays : null,
+        due: a.due || null, remindAt: a.remindAt || null,
+        pri: 0, done: false, recent: [], streak: 0,
+        source: "claude", order: Date.now()+made.length, createdAt: now, updatedAt: now,
+      };
+      save(t); made.push(t);
+    }
+    if(!made.length){ showToast("무엇을 넣을지 알지 못했습니다"); return; }
+    lastTouched = made[made.length-1].id; flash(lastTouched);
+    showToast(made.length===1 ? `넣었습니다 — ${made[0].title}` : `${made.length}건 넣었습니다`);
+    return;
+  }
+  const ids = Array.isArray(r.ids) ? r.ids : [];
+  const list = ids.map(id=>tasks.get(String(id))).filter(Boolean);
+  if(!list.length){ showToast(String(r.say || "대상을 찾지 못했습니다").slice(0,120)); return; }
+  const cmd = { kind: action==="delete" ? "del" : action, verb: VERB_OF[action] || "바꿈" };
+  if(cmd.kind==="move"){
+    if(!LANE[r.lane]){ showToast("어느 갈래로 옮길지 알지 못했습니다"); return; }
+    cmd.lane = r.lane; cmd.verb = LANE[r.lane].short+"(으)로 옮김";
+  }
+  if(cmd.kind==="date"){
+    if(!r.due || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.due))){ showToast("언제로 옮길지 알지 못했습니다"); return; }
+    cmd.due = String(r.due); cmd.verb = dueLabel(cmd.due)+"로 옮김";
+  }
+  if(!VERB_OF[action]){ showToast("할 수 없는 동작입니다"); return; }
+  if(list.length===1) applyCommand(cmd, list[0]); else applyMany(cmd, list);
+}
+async function bootSample(){ sample = await claude.use("sample").catch(()=>null); }
 
 /* ───────── 말로 입력 ───────── */
 let dict = null, voiceBase = "", voicePartial = "";
@@ -1376,9 +1500,12 @@ async function bootDesktop(){
   }
   document.body.classList.add("is-app");
   $("#addkbd").textContent = "⌥⇧T";
-  if(!LS.get(K.placed,false)){
-    desktop.window.place({anchor:"top_right", margin:20, width:330, height:560})
-      .then(()=>LS.set(K.placed,true)).catch(()=>{});
+  // 열 때마다 화면 안쪽 모서리로 되돌린다. 화면 밖으로 밀려나 못 찾는 일을 막는다.
+  if(ui.snapOnOpen !== false){
+    const first = !LS.get(K.placed,false);
+    const where = {anchor: ui.corner || "top_right", margin:20};
+    if(first){ where.width = 330; where.height = 560; }
+    desktop.window.place(where).then(()=>LS.set(K.placed,true)).catch(()=>{});
   }
   desktop.app?.dock?.setIcon(drawAppIcon()).catch(()=>{});
   const st = await desktop.permissions.state().catch(()=>null);
@@ -1466,6 +1593,7 @@ setStatus("저장소 연결 중", "");
 bootDb();
 bootDesktop();
 bootVoice();
+bootSample();
 </script>
 </body>
 </html>

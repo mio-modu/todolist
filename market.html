@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 투두 시장에서 비어 있는 칸</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* 앞의 '어디서 돈이 되나' 와 같은 토큰. 한 쌍으로 읽히게 한다.
+   구성: 확인한 사실 넷 → 비어 있는 칸 하나 → 바뀐 순위 → 이번 주. */
+:root{
+  --paper:#f4f5f3; --ink:#1c2420; --ink-soft:#5b6762; --rule:#d9ddd7; --card:#ffffff;
+  --accent:#1f6b56; --warn:#8a6a1f; --stop:#8f4034;
+  --shadow:0 1px 2px rgba(28,36,32,.05), 0 8px 24px rgba(28,36,32,.05);
+  --display:"Gowun Batang","Noto Serif KR",serif;
+  --body:"IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#141816;--ink:#e6eae6;--ink-soft:#97a39d;--rule:#2b332f;--card:#1b201e;
+    --accent:#64c0a3;--warn:#d2ab57;--stop:#e08d7d;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.3); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#141816;--ink:#e6eae6;--ink-soft:#97a39d;--rule:#2b332f;--card:#1b201e;
+  --accent:#64c0a3;--warn:#d2ab57;--stop:#e08d7d;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.3); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--paper);color:var(--ink);
+  font-family:var(--body);font-weight:300;font-size:16px;line-height:1.75;
+  -webkit-font-smoothing:antialiased;
+  padding:0 max(18px,env(safe-area-inset-left)) 90px max(18px,env(safe-area-inset-right));
+}
+.wrap{max-width:760px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);font-weight:700;text-wrap:balance;margin:0}
+a{color:var(--accent)}
+
+header{padding:64px 0 30px;border-bottom:1px solid var(--rule)}
+.eyebrow{font-weight:500;font-size:12px;letter-spacing:.04em;color:var(--ink-soft);margin-bottom:16px}
+h1{font-size:clamp(29px,5.4vw,41px);line-height:1.28;letter-spacing:-.01em}
+.lede{margin-top:20px;font-size:17px;color:var(--ink-soft);max-width:60ch}
+.lede strong{color:var(--ink);font-weight:500}
+
+section{padding-top:56px}
+h2{font-size:clamp(21px,3.4vw,25px);letter-spacing:-.005em}
+.sub{margin:10px 0 0;color:var(--ink-soft);font-size:15px;max-width:62ch}
+p{margin:0 0 15px}
+section > p:last-child{margin-bottom:0}
+
+/* ── 확인한 사실 ── */
+.facts{display:flex;flex-direction:column;gap:16px;margin-top:28px}
+.fact{
+  background:var(--card);border:1px solid var(--rule);border-left:3px solid var(--c);
+  border-radius:4px;padding:20px 22px;box-shadow:var(--shadow);
+}
+.fact .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin-bottom:11px}
+.fact h3{font-size:17.5px;flex:1 1 200px;min-width:0}
+.badge{
+  font-weight:500;font-size:12px;letter-spacing:.02em;color:var(--card);
+  background:var(--c);padding:2px 9px;border-radius:2px;white-space:nowrap;
+}
+.fact p:last-child{margin-bottom:0}
+.so{
+  margin-top:13px;padding-top:12px;border-top:1px dashed var(--rule);
+  font-size:14.5px;color:var(--ink);
+}
+.so b{color:var(--c);font-weight:600}
+.src{font-size:13px;color:var(--ink-soft);margin-top:9px}
+.src a{text-decoration:none;border-bottom:1px solid var(--rule)}
+.src a:hover{border-bottom-color:var(--accent)}
+
+/* ── 비어 있는 칸 ── */
+.gap{
+  margin-top:28px;background:var(--card);border:1px solid var(--rule);border-radius:4px;
+  box-shadow:var(--shadow);overflow:hidden;
+}
+.gap .top{padding:26px 24px 4px}
+.gap blockquote{
+  margin:0 0 18px;font-family:var(--display);font-size:clamp(19px,3.1vw,23px);
+  line-height:1.55;font-weight:700;text-wrap:balance;
+}
+.gap .top p:last-child{margin-bottom:22px}
+.compare{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--rule)}
+.compare > div{padding:20px 24px}
+.compare > div:first-child{border-right:1px solid var(--rule);background:var(--paper)}
+.compare h4{margin:0 0 10px;font-family:var(--body);font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--ink-soft)}
+.compare ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14.5px}
+.compare li{padding-left:17px;position:relative;line-height:1.6}
+.compare li::before{content:"";position:absolute;left:0;top:10px;width:7px;height:1.5px;background:var(--ink-soft)}
+.compare .mine li::before{background:var(--accent);width:7px;height:7px;border-radius:50%;top:8px}
+@media (max-width:540px){
+  .compare{grid-template-columns:1fr}
+  .compare > div:first-child{border-right:0;border-bottom:1px solid var(--rule)}
+}
+
+/* ── 순위 ── */
+.ranks{display:flex;flex-direction:column;gap:18px;margin-top:28px}
+.rank{
+  background:var(--card);border:1px solid var(--rule);border-radius:4px;
+  box-shadow:var(--shadow);padding:20px 22px;
+}
+.rank .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px 13px;margin-bottom:12px}
+.num{
+  font-family:var(--mono);font-size:13px;font-weight:500;color:var(--card);
+  background:var(--c);width:25px;height:25px;display:grid;place-items:center;border-radius:2px;flex:0 0 auto;
+}
+.rank h3{font-size:18.5px;flex:1 1 190px;min-width:0}
+.tag{font-weight:500;font-size:12px;letter-spacing:.01em;color:var(--c);
+  border:1px solid var(--c);padding:2px 9px;border-radius:2px;white-space:nowrap}
+.rank p:last-of-type{margin-bottom:0}
+.rank dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:16px 0 0;
+  padding:15px 17px;background:var(--paper);border-radius:3px;font-size:14.5px}
+.rank dt{font-weight:500;font-size:12.5px;color:var(--ink-soft);padding-top:3px;white-space:nowrap}
+.rank dd{margin:0}
+.moved{font-size:13.5px;color:var(--warn);margin-top:13px;font-weight:400}
+.moved b{font-weight:600}
+
+/* ── 하지 말 것 ── */
+.stops{margin:26px 0 0;padding:0;list-style:none}
+.stops li{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.stops li:last-child{border-bottom:0}
+.stops b{flex:0 0 auto;font-weight:500;color:var(--stop);font-size:15px;min-width:150px}
+.stops span{color:var(--ink-soft);font-size:15px}
+
+/* ── 이번 주 ── */
+.week{margin-top:26px;border-left:2px solid var(--rule)}
+.day{position:relative;padding:0 0 26px 26px}
+.day:last-child{padding-bottom:0}
+.day::before{content:"";position:absolute;left:-5px;top:9px;width:8px;height:8px;border-radius:50%;
+  background:var(--paper);border:2px solid var(--accent)}
+.day .when{font-weight:500;font-size:12.5px;letter-spacing:.02em;color:var(--ink-soft)}
+.day h4{margin:3px 0 6px;font-family:var(--body);font-size:16px;font-weight:600}
+.day p{margin:0;font-size:14.5px;color:var(--ink-soft)}
+
+.kill{margin-top:34px;padding:22px 24px;background:var(--card);border-radius:3px;
+  border-left:3px solid var(--stop);box-shadow:var(--shadow)}
+.kill h3{font-size:17px;margin-bottom:10px}
+.kill p{margin:0 0 10px;font-size:15.5px}
+.kill p:last-child{margin-bottom:0}
+
+footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--rule);
+  font-size:13px;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:6px 18px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:460px){
+  header{padding-top:44px}
+  .stops li{flex-direction:column;gap:4px}
+  .stops b{min-width:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">떠 있는 투두 · 시장 확인 · 2026년 12월 9일</div>
+  <h1>AI 투두 시장에서 비어 있는 칸</h1>
+  <p class="lede">실제로 찾아보고 왔습니다. 세 가지가 <strong>앞서 드린 답을 바꿉니다</strong> —
+  하나는 길이 막혔고, 하나는 7개월짜리 문이 열렸고, 하나는
+  <strong>이미 만들어 두신 것이 시장이 비었다고 말하는 바로 그 칸</strong>이었습니다.</p>
+</header>
+
+<section>
+  <h2>확인한 것 넷</h2>
+  <p class="sub">출처는 각 항목 아래에 답니다. 기사와 업체 가격표 기준이라, 숫자는 자릿수 감각으로만 쓰십시오.</p>
+
+  <div class="facts">
+
+    <article class="fact" style="--c:var(--accent)">
+      <div class="head">
+        <span class="badge">열렸다</span>
+        <h3>Microsoft To Do가 2027년 6월 30일에 문을 닫습니다</h3>
+      </div>
+      <p>2026년 11월 Ignite에서 발표됐습니다. 업무·학교 계정은 Planner로 옮겨 주지만,
+      <strong>개인 계정에는 대체재를 주지 않습니다.</strong> Outlook.com, Hotmail, Microsoft 365 개인·패밀리 전부 해당됩니다.
+      기존 할 일은 자동으로 옮겨 가지 않고, 공유 목록·담당자·권한도 넘어가지 않습니다.
+      내보내기 기능조차 11월 말 기준으로 약속만 돼 있고 아직 안 나왔습니다.</p>
+      <p class="so"><b>그래서</b> 세계에서 가장 많이 쓰이는 무료 할 일 앱의 개인 사용자가
+      7개월 안에 갈 곳을 찾아야 합니다. 10년에 한 번 올까 말까 한 이사철이고,
+      <b>한국어로 된 이사 안내는 아직 아무도 안 만들었습니다.</b></p>
+      <p class="src">출처: The Register, TNW, How-To Geek, GeekWire (2026년 11월)</p>
+    </article>
+
+    <article class="fact" style="--c:var(--stop)">
+      <div class="head">
+        <span class="badge">막혔다</span>
+        <h3>카톡에서 할 일을 뽑는 건 카카오가 직접 합니다</h3>
+      </div>
+      <p>제가 추천하려던 길이었습니다. 확인해 보니 이미 닫혔습니다.
+      카카오의 <strong>카나나</strong>가 대화를 분석해 일정·기념일·할 일을 추려 주는 '오늘의 브리핑'을 돌리고 있고,
+      iOS에 이어 안드로이드까지 확장했습니다. 2026년 10월에는 카톡 어느 화면에서든 부르는
+      <strong>카나나 스페이스</strong>를 발표하고 12월부터 비공개 베타에 들어갑니다.
+      게다가 대화를 밖으로 안 보내는 온디바이스 방식이라, 서드파티는 애초에 같은 품질로 못 만듭니다.</p>
+      <p class="so"><b>그래서</b> 카톡 연동은 <b>하지 마십시오.</b> 플랫폼 주인이 직접 먹고 있는 칸이고,
+      이기는 그림이 없습니다. 드릴 뻔한 조언을 거둬들입니다.</p>
+      <p class="src">출처: 파이낸셜뉴스, 뉴스트리, 다음뉴스 (2026년 10월~2026년 1월)</p>
+    </article>
+
+    <article class="fact" style="--c:var(--accent)">
+      <div class="head">
+        <span class="badge">비었다</span>
+        <h3>'기다리는 일'은 어느 앱에도 제대로 없습니다</h3>
+      </div>
+      <p>Todoist도 Nirvana도 '대기 중'을 <strong>사용자가 직접 붙이는 라벨</strong>로 처리합니다.
+      내장된 상태가 아닙니다. GTD 포럼을 보면 사람들이 독촉할 날짜를 메모란에 손으로 적고,
+      주간 점검 때 눈으로 훑는 식으로 버티고 있었습니다.
+      전용 앱은 이제 막 나오는 중이고(Pending, Fluidwave), 그들이 내세우는 차별점이
+      <strong>독촉 날짜가 되면 알아서 다시 올라오는 것</strong>과 <strong>원래 요청을 붙여 두는 것</strong>이었습니다.</p>
+      <p class="so"><b>그래서</b> 어제 만드신 '확인 결과'가 정확히 그 둘입니다. 세부에 결과를 적고,
+      결과 나는 날짜를 달고, 그 날짜로 일 전체의 기한이 자동으로 밀리고,
+      결과가 확인되는 날 최종완료가 됩니다. <b>라벨이 아니라 상태로 만들어 두셨습니다.</b>
+      시장이 비었다고 말하는 칸을, 필요해서 만들다가 이미 채우신 겁니다.</p>
+      <p class="src">출처: GTD 포럼, Super Productivity, Fluidwave, Pending (App Store)</p>
+    </article>
+
+    <article class="fact" style="--c:var(--warn)">
+      <div class="head">
+        <span class="badge">값을 내렸다</span>
+        <h3>교회 프로그램 시세는 제가 말씀드린 것보다 쌉니다</h3>
+      </div>
+      <p>지난번에 월 3~5만원이라고 했는데 틀렸습니다. 실제 시세는
+      <strong>디바인 웹버전 월 9,900원</strong>, 문자 포함 PLUS가 <strong>월 38,000원</strong>, 평생 라이선스 50만원.
+      <strong>만나ERP는 월 2만원부터</strong>. 그리고 100명 이하 교회는 대부분 무료입니다.</p>
+      <p class="so"><b>그래서</b> 두 가지가 달라집니다. 값은 <b>월 1~3만원</b>으로 낮춰 잡아야 하고,
+      작은 교회는 아예 안 삽니다. 대신 좋은 소식이 있습니다 —
+      <b>이것들은 전부 교적·재정 프로그램입니다.</b> 성도 명부와 헌금 장부를 다루지,
+      "이 일을 누가 언제까지 하는가"를 다루지 않습니다. 겹치지 않고 옆에 놓입니다.</p>
+      <p class="src">출처: dvsoft.co.kr, 만나ERP, churchware.org 가격 페이지</p>
+    </article>
+
+  </div>
+</section>
+
+<section>
+  <h2>그래서 비어 있는 칸은 이겁니다</h2>
+  <div class="gap">
+    <div class="top">
+      <blockquote>할 일 목록은 내가 할 것만 담습니다.<br>
+      그런데 일이 틀어지는 자리는 거의 언제나 남이 주기로 한 것입니다.</blockquote>
+      <p>입금, 회신, 승인, 서명, 납품, 샘플 확인. 내 손을 떠났으니 내가 할 일이 아니고,
+      그래서 목록에서 사라지고, 사라졌으니 잊고, 잊은 채로 2주가 지나갑니다.
+      이게 돈이 새는 자리입니다 — 미수금, 놓친 납기, 날아간 수주.</p>
+      <p>AI 투두들이 지난 2년간 판 것은 <strong>"무엇을 먼저 할지 정해 주겠다"</strong>였습니다.
+      사람들은 그걸 원하지 않았습니다. 무엇을 할지는 본인이 압니다.
+      정작 못 하는 건 <strong>남의 코트에 넘어간 공을 세어 두는 일</strong>입니다.
+      그리고 AI가 진짜 잘하는 것도 그쪽입니다 — 대화와 메일 더미에서
+      <strong>"누가 나한테 뭘 언제까지 주기로 했는지"</strong>를 줍는 것.</p>
+    </div>
+    <div class="compare">
+      <div>
+        <h4>남들이 파는 AI 투두</h4>
+        <ul>
+          <li>우선순위를 정해 준다</li>
+          <li>일정표에 알아서 꽂아 준다</li>
+          <li>내가 할 일만 다룬다</li>
+          <li>대기 중은 라벨로 직접 붙인다</li>
+          <li>빈 입력창에서 시작한다</li>
+        </ul>
+      </div>
+      <div class="mine">
+        <h4>이미 만들어 두신 것</h4>
+        <ul>
+          <li>기다리는 일이 <strong>내장 상태</strong>다</li>
+          <li>결과 나는 날로 기한이 자동으로 밀린다</li>
+          <li>결과가 확인되는 날 최종완료가 된다</li>
+          <li>확인 내용이 일에 붙어 남는다</li>
+          <li>화면에 늘 떠 있어서 잊을 수가 없다</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <p style="margin-top:20px">마지막 줄이 특히 중요합니다. 기다리는 일 목록이 실패하는 이유는 하나입니다 —
+  <strong>안 열어 보기 때문입니다.</strong> 그런데 이건 항상 위에 떠 있는 위젯입니다.
+  이 구조에서만 작동하는 기능을 이 구조 위에 만들어 두신 겁니다.</p>
+</section>
+
+<section>
+  <h2>바뀐 순위</h2>
+  <p class="sub">앞 문서의 세 경로를 이 확인 결과로 다시 세웠습니다. 1번은 개발이 아니라 말 바꾸기입니다.</p>
+
+  <div class="ranks">
+
+    <article class="rank" style="--c:var(--accent)">
+      <div class="head"><span class="num">1</span><h3>제품의 중심을 '기다리는 일'로 옮기기</h3>
+        <span class="tag">오늘 · 코드 0줄</span></div>
+      <p>기능을 더 넣는 게 아니라 <strong>뭐라고 부를지를 바꾸는 일</strong>입니다.
+      지금은 "떠 있는 투두"입니다. 그러면 Todoist 옆자리에 섭니다. 이기지 못합니다.
+      "내 손 떠난 일을 안 놓치는 판"이라고 부르면 옆에 아무도 없습니다.</p>
+      <p>화면에서 바꿀 것도 적습니다. 네 칸(루틴·해야·하고싶·목표) 옆에
+      <strong>'기다리는 중'을 한 칸 더 세우고</strong>, 결과 대기가 걸린 일을 거기 모아 보여 주면 됩니다.
+      데이터 구조는 이미 다 있습니다. <code>until</code> 날짜가 지났는데 결과가 안 들어온 건
+      빨갛게 올려 주면 그게 독촉 목록입니다.</p>
+      <dl>
+        <dt>드는 것</dt><dd>반나절. 칸 하나와 이름 바꾸기.</dd>
+        <dt>얻는 것</dt><dd>경쟁자 없는 자리. 설명 한 줄로 설득되는 제품.</dd>
+        <dt>위험</dt><dd>없음. 원래 기능은 그대로 둡니다.</dd>
+      </dl>
+    </article>
+
+    <article class="rank" style="--c:var(--accent)">
+      <div class="head"><span class="num">2</span><h3>Microsoft To Do 이사 도구</h3>
+        <span class="tag">2~3일 · 마감 2027.6.30</span></div>
+      <p>내보낸 파일을 올리면 한국어로 정리해서 보여 주는 <strong>무료 웹 도구</strong> 하나.
+      로그인도 가입도 없이 브라우저에서 돌아가게 만듭니다.
+      그러면 <strong>Claude 계정 벽에 걸리지 않습니다</strong> — 지금 유일하게 그 벽을 피하는 길입니다.</p>
+      <p>이게 왜 중요하냐면, 돈 낼 사람 세 명을 찾는 가장 싼 방법이기 때문입니다.
+      앱을 만들어서 사람을 모으는 게 아니라, <strong>마감이 걸린 검색어 위에 도구를 놓고 기다리는 것</strong>입니다.
+      "마이크로소프트 투두 종료", "MS To Do 대체"로 검색하는 사람은 앞으로 7개월 동안 계속 늘어납니다.
+      영어권엔 벌써 전용 사이트가 몇 개 떴고, <strong>한국어로는 아직 없습니다.</strong></p>
+      <dl>
+        <dt>드는 것</dt><dd>2~3일. 파일 변환과 한 장짜리 안내 페이지.</dd>
+        <dt>얻는 것</dt><dd>가입 없는 트래픽, 이메일 주소, 그리고 사람들이 뭘 묻는지.</dd>
+        <dt>마감</dt><dd>2027년 6월 30일. 이사철이 끝나면 이 길도 닫힙니다.</dd>
+      </dl>
+      <p class="moved"><b>새로 생긴 경로입니다.</b> 앞 문서에는 없었습니다.</p>
+    </article>
+
+    <article class="rank" style="--c:var(--warn)">
+      <div class="head"><span class="num">3</span><h3>프리랜서 미수금·회신 추적</h3>
+        <span class="tag">2주 · 본인이 사용자</span></div>
+      <p>1번을 가장 먼저 사 줄 사람이 누구인지 생각해 보면, 교회보다 가까운 데 있습니다.
+      <strong>위시켓에서 일하는 사람들</strong>입니다. 계약서 서명 대기, 중도금 입금 대기,
+      피드백 대기, 검수 확인 대기. 전부 "내 손 떠난 일"이고, 전부 돈입니다.</p>
+      <p>그리고 결정적으로 <strong>본인이 그 사용자입니다.</strong> 교회 세 곳을 찾아다니기 전에,
+      본인의 다음 다섯 건에 직접 써 보고 하루 만에 알 수 있습니다.
+      쓸 만하면 위시켓 커뮤니티에 그냥 풀어 놓으면 됩니다. 거기 사람들은 같은 아픔을 압니다.</p>
+      <dl>
+        <dt>값</dt><dd>월 5,000~9,900원. 프리랜서는 싸야 삽니다.</dd>
+        <dt>검증</dt><dd>본인 수주 건으로 2주. 다른 사람 안 만나도 됩니다.</dd>
+        <dt>붙일 것</dt><dd>금액 칸, 입금 확인, 독촉 문구 만들기.</dd>
+      </dl>
+      <p class="moved"><b>새로 생긴 경로입니다.</b> 교회보다 가깝고 검증이 빠릅니다.</p>
+    </article>
+
+    <article class="rank" style="--c:var(--warn)">
+      <div class="head"><span class="num">4</span><h3>교회·기관 행정</h3>
+        <span class="tag">3~4주 · 값 하향</span></div>
+      <p>살아 있습니다. 다만 값은 <strong>월 1~3만원</strong>으로 낮춰 잡고,
+      100명 이하 교회는 후보에서 빼야 합니다. 거긴 공짜 프로그램이 이미 충분합니다.</p>
+      <p>좋은 소식은 기존 프로그램들과 안 겹친다는 것입니다. 디바인도 만나ERP도
+      <strong>교적과 재정</strong>을 봅니다. 성도 명부와 헌금 장부입니다.
+      "수요예배 의전을 누가 맡았고, 문자를 보냈고, 답을 기다리는 중"은 아무도 안 봅니다.
+      대체재가 아니라 옆자리라서, 이미 프로그램 쓰는 교회에도 들어갈 수 있습니다.</p>
+      <dl>
+        <dt>값</dt><dd>월 1~3만원. 연 단위 결재가 쉽습니다.</dd>
+        <dt>후보</dt><dd>성도 100~500명. 그 아래는 안 사고, 그 위는 이미 삽니다.</dd>
+        <dt>순서</dt><dd>3번이 먼저입니다. 검증이 빠른 쪽부터.</dd>
+      </dl>
+    </article>
+
+  </div>
+</section>
+
+<section>
+  <h2>하지 말 것 (하나 늘었습니다)</h2>
+  <ul class="stops">
+    <li><b>카톡 연동</b><span>새로 추가. 카카오가 카나나로 직접 하고 있고, 온디바이스라 서드파티는 같은 품질이 안 나옵니다. 플랫폼 주인과 같은 칸에서 싸우지 마십시오.</span></li>
+    <li><b>우선순위 AI</b><span>AI 투두들이 2년간 판 것이고 사람들이 안 샀습니다. 무엇을 할지는 본인이 압니다. AI는 약속을 줍는 데 쓰십시오.</span></li>
+    <li><b>앱스토어 출시</b><span>그대로. 석 달이 날아가고, 그 석 달이면 1~3번을 다 돌립니다.</span></li>
+    <li><b>결제부터 붙이기</b><span>그대로. 2번이 돈 낼 사람을 찾는 더 싼 방법입니다.</span></li>
+    <li><b>다국어·해외</b><span>그대로. 한국어 파서가 유일한 해자입니다. 다만 2번 이사 도구만은 예외 — 거긴 한국어가 오히려 빈 칸입니다.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>이번 주</h2>
+  <p class="sub">앞 문서의 일정을 이걸로 갈아 끼웁니다. 만드는 시간은 사흘이고 나머지는 지켜보는 시간입니다.</p>
+  <div class="week">
+    <div class="day">
+      <div class="when">오늘</div>
+      <h4>'기다리는 중' 칸 세우기</h4>
+      <p>반나절. 결과 대기가 걸린 일을 한데 모으고, 날짜가 지났는데 결과가 안 온 건 위로 올립니다.
+      이름도 바꿉니다. 이 한 칸이 제품의 정체성 전부입니다.</p>
+    </div>
+    <div class="day">
+      <div class="when">내일 · 모레</div>
+      <h4>MS To Do 이사 도구</h4>
+      <p>가입 없는 무료 웹 도구와 한 장짜리 안내. 그날로 올립니다.
+      7개월짜리 마감이 달린 트래픽이라 빨리 올릴수록 많이 받습니다.</p>
+    </div>
+    <div class="day">
+      <div class="when">그 뒤 2주</div>
+      <h4>본인 수주 건에 직접 쓰기</h4>
+      <p>다음 위시켓 건의 계약·중도금·피드백을 전부 기다리는 일로 넣고 삽니다.
+      쓸 만하면 커뮤니티에 풉니다. 아무도 안 만나도 됩니다.</p>
+    </div>
+    <div class="day">
+      <div class="when">같은 2주, 곁다리</div>
+      <h4>교회 세 곳에 그냥 드리기</h4>
+      <p>값 이야기 없이. 옆에서 쓰는 걸 30분 지켜보는 게 목적입니다. 급하지 않습니다.</p>
+    </div>
+  </div>
+
+  <div class="kill">
+    <h3>접는 기준</h3>
+    <p><strong>2주 뒤 이사 도구에 사람이 안 오면</strong> — 검색어가 아직 안 뜬 겁니다.
+    접지 말고 그냥 둡니다. 마감이 다가올수록 저절로 늡니다. 비용이 0이라 둬도 손해가 없습니다.</p>
+    <p><strong>본인 수주 건에 2주 써 보고 본인도 안 열어 보면</strong> — 그땐 3번을 접습니다.
+    만든 사람이 안 쓰는 걸 남이 살 리 없습니다. 이게 가장 정직한 시험입니다.</p>
+    <p><strong>교회 셋 중 둘이 2주 뒤에도 쓰고 있으면</strong> — 4번으로 갑니다. 한 곳 이하면 접습니다.</p>
+    <p>기준을 지금 적어 두는 이유는, 2주 뒤에는 이미 만든 것이 아까워서 못 접기 때문입니다.</p>
+  </div>
+</section>
+
+<footer>
+  <span>떠 있는 투두 v29</span>
+  <span>앞 문서 '이 위젯은 어디서 돈이 되나'를 이 확인 결과로 갱신함</span>
+</footer>
+
+</div>
+</body>
+</html>

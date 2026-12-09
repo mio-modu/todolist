@@ -443,3 +443,43 @@ mcp__claude-artifacts__publish_files
 - `refocus` — 다시 그린 뒤에 `[data-focus]` 로 그 칸을 도로 찾아 손을 둔다.
   그래서 세부를 **연달아 몇 개든** 넣을 수 있다
 - 세부 칸의 `keydown` 은 `stopPropagation` 한다. 전역 단축키가 글자를 가로채지 않는다
+
+### 클릭을 기다리지 않기로 했다
+
+세부 체크박스가 또 안 눌렸다. 세 번째다. 그때마다 타이밍을 손봤는데,
+그 방식 자체가 틀렸다.
+
+브라우저는 **누른 마디와 뗀 마디가 같을 때만** `click` 을 낸다. 이 앱은 무엇이
+바뀌면 목록을 통째로 다시 만든다. 사람이 누르고 떼는 150ms 사이에 동기화가
+한 번 들어오면 손가락 밑의 네모는 이미 사라지고 없다. `click` 은 영영 안 난다.
+동기화가 언제 올지는 알 수 없으니, 타이밍으로는 못 막는다.
+
+그래서 **누르는 순간에 바로 처리한다.**
+
+```js
+function tap(node, fn){
+  let hot = false;
+  node.addEventListener("pointerdown",(e)=>{ e.preventDefault(); e.stopPropagation(); hot=true; fn(e); });
+  node.addEventListener("click",(e)=>{ e.preventDefault(); e.stopPropagation(); if(!hot) fn(e); hot=false; });
+}
+```
+
+그 뒤에 다시 그리든 말든 일은 이미 끝나 있다. 자판(Enter/Space)으로 누를 때는
+`pointerdown` 이 없으므로 `click` 으로 받는다. `hot` 이 두 번 도는 것을 막는다.
+`preventDefault` 가 끌기도 같이 막아 주어, 작은 단추 위에서 손이 떨려도 안전하다.
+
+`tap` 을 쓰는 곳 — 줄 체크박스(`.box`), 세부 체크박스(`.sbox`), 게이지 칸(`.g`).
+모두 작고, 자주 누르고, 누른 뒤에 목록이 다시 그려지는 것들이다.
+
+#### 그리고 밀린 그리기가 영영 안 갚아지던 것
+
+`render(true)` 가 `renderWanted` 를 안 지웠다. 그래서 세부를 하나 넣고 나면
+"그려야 할 빚"이 영영 남았다. 그 빚은 다음에 `focusout` 이 날 때 갚아지는데,
+하필 **체크박스를 누르는 그 순간**이 `focusout` 이다. 빚이 클릭 한가운데서 터져
+목록을 갈아엎고 클릭을 삼켰다. 세부를 넣은 직후부터 안 눌린 까닭이다.
+
+- `render` 가 실제로 그릴 때 `renderWanted = false` 로 빚을 지운다
+- `down` 을 따로 둔다. **누르고 있는 동안에는 `release()` 가 절대 안 돈다**
+- `typing()` 은 이제 **쓴 글이 있을 때만** 지킨다. 빈 칸까지 지키면 그리기가
+  영영 밀린다. 고치는 중인 칸(`resedit`/`edit`/`cedit`)은 비어 있어도 지킨다
+- 다시 그리기 전에 손이 어디 있었는지 `data-focus` 로 적어 두고 그 자리에 돌려놓는다

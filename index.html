@@ -1148,7 +1148,7 @@ function rowOf(t){
   const row = el("div",{class:"row"+(done?" done":"")+(isLate(t)?" late":""), style:`--c:${lane.c}`+(isToday(t)?"":";opacity:.62")+(flashId===t.id?";background:var(--surface-2)":""), "data-id":t.id});
   if(t.lane!=="routine") makeDraggable(row, t);
   if(t.pinned) row.append(el("span",{class:"pin"}));
-  row.append(el("button",{class:"box", "aria-pressed":done?"true":"false", "aria-label":done?"되살리기":"끝내기", html:ICON.check, onclick:()=>toggle(t)}));
+  row.append(tap(el("button",{class:"box", "aria-pressed":done?"true":"false", "aria-label":done?"되살리기":"끝내기", html:ICON.check}), ()=>toggle(t)));
   if(masked(t)){
     row.classList.add("hidden");
     const mid0 = el("div",{class:"mid"});
@@ -1246,16 +1246,14 @@ function gaugeOf(t, pr){
     const isStep = pr.kind==="steps";
     const on = isStep ? !!t.steps[i].done : i < pr.done;
     const note = isStep ? "" : ((t.log||[])[i]||{}).t || "";
-    g.append(el("button",{type:"button", class:"g"+(on?" on":"")+(on && !isStep && !note ? " bare":""),
+    g.append(tap(el("button",{type:"button", class:"g"+(on?" on":"")+(on && !isStep && !note ? " bare":""),
       title: isStep ? t.steps[i].t : (note || `${i+1}${pr.unit||""}까지`),
       "aria-label": isStep ? t.steps[i].t : `${i+1}/${pr.total}`,
-      "aria-pressed": on ? "true" : "false",
-      onclick:(e)=>{
-        e.stopPropagation();
+      "aria-pressed": on ? "true" : "false"}), ()=>{
         if(isStep){ toggleStep(t, i); return; }
         const want = (t.count||0) === i+1 ? i : i+1;    // 같은 칸을 또 누르면 하나 뒤로
         bump(t, want - (t.count||0));
-      }}));
+      }));
   }
   return g;
 }
@@ -1300,10 +1298,10 @@ function stepList(t){
       wrap.append(line);
     }
     box.append(el("div",{class:"step"+(st.done?" done":"")+(waiting?" waiting":"")},
-      el("button",{type:"button", class:"sbox"+(waiting?" wait":""), "aria-pressed":st.done?"true":"false",
+      tap(el("button",{type:"button", class:"sbox"+(waiting?" wait":""), "aria-pressed":st.done?"true":"false",
         "aria-label":st.done?"되살리기":(waiting?"결과 나옴 — 끝내기":"끝내기"),
         title: waiting ? (st.until ? dueLabel(st.until)+" 기다리는 중 — 눌러서 끝내기" : "결과 적어 둠 — 눌러서 끝내기") : (st.done?"되살리기":"끝내기"),
-        html:ICON.check, onclick:()=>toggleStep(t,i)}),
+        html:ICON.check}), ()=>toggleStep(t,i)),
       wrap,
       el("button",{type:"button", class:"sres"+(st.res?" has":""), "aria-label":"확인한 결과",
         title: st.res ? "결과 고치기" : "확인한 결과 적기", text:"결과",
@@ -1346,19 +1344,20 @@ const HINTS = {
    DOM 이 갈려 버리면 click 이 아예 안 난다. 저장 -> 다시 그리기 -> 서버 메아리 ->
    또 다시 그리기가 겹치면서 손가락 밑의 네모가 수시로 바뀌고 있었다.
    그래서 손을 대고 있는 동안에는 그리기를 미뤄 둔다. click 이 난 뒤에 그린다. */
-let holdAt = 0, renderWanted = false;
-const holding = ()=> holdAt && (Date.now() - holdAt) < 2000;   // 손을 놓친 경우의 안전장치
-addEventListener("pointerdown", ()=>{ holdAt = Date.now(); }, true);
+let holdAt = 0, renderWanted = false, down = false;
+const holding = ()=> down && (Date.now() - holdAt) < 2000;     // 손을 놓친 경우의 안전장치
+addEventListener("pointerdown", ()=>{ down = true; holdAt = Date.now(); }, true);
 function release(){
-  holdAt = 0;
-  if(typing()) return;                       // 아직 쓰는 중이면 더 기다린다
+  if(down || typing()) return;               // 아직 누르고 있거나 쓰는 중이면 더 기다린다
   if(renderWanted){ renderWanted = false; render(); }
 }
 // click 은 pointerup 다음에 난다. 90ms 뒤에 그려야 그 click 을 잡아먹지 않는다.
-addEventListener("pointerup", ()=>setTimeout(release, 90), true);
-addEventListener("focusout", ()=>setTimeout(release, 60), true);   // 칸에서 손을 떼면 밀린 그리기를 푼다
-addEventListener("pointercancel", release, true);
-addEventListener("dragend", release, true);
+addEventListener("pointerup", ()=>{ down = false; setTimeout(release, 90); }, true);
+// 칸에서 손을 떼면 밀린 그리기를 푼다. 단, 누르고 있는 중이면 절대 안 된다.
+// 누르는 중에 다시 그리면 손가락 밑의 단추가 갈려서 click 이 아예 안 난다.
+addEventListener("focusout", ()=>setTimeout(release, 60), true);
+addEventListener("pointercancel", ()=>{ down = false; release(); }, true);
+addEventListener("dragend", ()=>{ down = false; release(); }, true);
 
 /* 목록 안의 칸에 글을 쓰는 동안에는 다시 그리지 않는다. 그렸다 하면 쓰던 칸이
    통째로 새것으로 갈려서, 쓰던 글이 날아가고 focus 가 엉뚱한 칸으로 넘어간다.
@@ -1366,12 +1365,23 @@ addEventListener("dragend", release, true);
    render(true) 는 이 미루기를 건너뛴다. 스스로 다시 그려야 하는 자리에 쓴다. */
 function typing(){
   const a = document.activeElement;
-  return !!(a && (a.tagName==="INPUT" || a.tagName==="TEXTAREA") && lanesBox.contains(a));
+  if(!(a && (a.tagName==="INPUT" || a.tagName==="TEXTAREA") && lanesBox.contains(a))) return false;
+  // 고치는 중인 칸은 비어 있어도 지킨다. 더하기 칸은 **쓴 글이 있을 때만** 지킨다.
+  // 빈 칸까지 지키면 그리기가 영영 밀려서, 체크를 눌러도 화면이 안 바뀐다.
+  if(/\b(resedit|edit|cedit)\b/.test(a.className||"")) return true;
+  return !!String(a.value||"").length;
 }
 let refocus = null;          // 다시 그린 뒤에 다시 손을 둘 칸
 
 function render(force){
   if(!force && (holding() || typing())){ renderWanted = true; return; }
+  renderWanted = false;      // 여기까지 왔으면 밀린 그리기는 갚은 것이다.
+                             // 이것을 안 지워서, 세부를 넣은 뒤로 영영 빚이 남았다.
+                             // 그 빚이 다음 클릭 한가운데서 터져 클릭을 삼켰다.
+  {                          // 다시 그리기 전에 손이 어디 있었는지 적어 둔다
+    const a = document.activeElement;
+    if(!refocus && a && a.dataset && a.dataset.focus && lanesBox.contains(a)) refocus = a.dataset.focus;
+  }
   const now = new Date();
   $("#today").innerHTML = "";
   $("#today").append(el("span",{text:`${now.getMonth()+1}월 ${now.getDate()}일 `}), el("b",{text:WD[now.getDay()]}));
@@ -1450,6 +1460,29 @@ function setDue(t, ymd){
    클릭 대신 끌기가 시작됐다. 12px짜리 세부 체크박스는 사실상 안 눌렸다.
    단추/입력칸에 손을 대는 동안만 끌기를 꺼 둔다. */
 const NODRAG = "button, input, textarea, select, .gauge, [contenteditable]";
+
+/* ── 작은 단추는 click 을 기다리지 않는다 ──
+   브라우저는 **누른 마디와 뗀 마디가 같을 때만** click 을 낸다. 그런데 이 앱은
+   무엇이 바뀌면 목록을 통째로 다시 만든다. 누르고 떼는 그 150ms 사이에 동기화가
+   한 번 들어오면 손가락 밑의 네모는 이미 사라지고 없다. click 은 영영 안 난다.
+   타이밍으로 막아 보려 했지만, 동기화가 언제 올지는 알 수 없는 일이다.
+
+   그래서 **누르는 순간에 바로 처리한다.** 그 뒤에 다시 그리든 말든 일은 끝나 있다.
+   자판(Enter/Space)으로 누를 때는 pointerdown 이 없으므로 click 으로 받는다. */
+function tap(node, fn){
+  let hot = false;
+  node.addEventListener("pointerdown",(e)=>{
+    if(e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    hot = true; fn(e);
+  });
+  node.addEventListener("click",(e)=>{
+    e.preventDefault(); e.stopPropagation();
+    if(!hot) fn(e);
+    hot = false;
+  });
+  return node;
+}
 function makeDraggable(node, t){
   node.setAttribute("draggable","true");
   node.addEventListener("pointerdown",(e)=>{

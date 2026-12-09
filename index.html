@@ -292,8 +292,7 @@ body.collapsed .body{display:none}
 /* ── 개수 칸 · 세부목록 ── */
 .cnt{
   display:inline-flex;align-items:center;height:19px;border:1px solid var(--line);
-  border-radius:999px;overflow:hidden;vertical-align:middle;
-  background:linear-gradient(to right, rgba(95,208,189,.20) var(--p,0%), var(--surface) var(--p,0%));
+  border-radius:999px;overflow:hidden;vertical-align:middle;background:var(--surface);
 }
 .cnt.full{border-color:rgba(95,208,189,.45)}
 .cnt .cb{width:18px;height:17px;display:grid;place-items:center;color:var(--muted);font-size:12px;line-height:1}
@@ -305,6 +304,23 @@ body.collapsed .body{display:none}
 .cnt.full .cv{color:var(--accent2)}
 .cnt .cv.as-btn{cursor:pointer;padding-right:2px}
 .cnt .cv.as-btn:hover{color:var(--accent)}
+
+/* 차오르는 게이지 — 12칸까지는 한 칸씩, 그보다 많으면 막대 하나로 */
+.gauge{display:flex;gap:2px;margin:5px 0 1px;height:6px}
+.gauge .g{
+  flex:1 1 0;min-width:3px;height:100%;padding:0;border-radius:2px;
+  background:rgba(255,255,255,.085);cursor:pointer;
+  transition:background .14s ease, transform .1s ease;
+}
+.gauge .g.on{background:var(--accent2)}
+.gauge .g:hover{background:rgba(255,255,255,.22);transform:scaleY(1.45)}
+.gauge .g.on:hover{background:var(--accent2);transform:scaleY(1.45)}
+.gauge.full .g.on{box-shadow:0 0 0 1px rgba(95,208,189,.25) inset}
+.gauge.bar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.085);overflow:hidden}
+.gauge.bar i{display:block;height:100%;width:var(--p,0%);background:var(--accent2);
+  border-radius:3px;transition:width .25s ease}
+.row.done .gauge{opacity:.55}
+body.dense .gauge{height:5px;margin:4px 0 1px}
 
 .steps{margin:5px 0 2px;padding-left:2px;border-left:1px solid var(--line)}
 .step{display:flex;align-items:flex-start;gap:6px;padding:2px 4px 2px 7px;border-radius:5px}
@@ -355,11 +371,15 @@ body.dense .step .st{font-size:11.5px}
 body.wide2 .wk-days{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-content:start}
 body.wide2 .wk-day{border-top:1px solid rgba(255,255,255,.045)}
 
-.wk-item{display:flex;align-items:flex-start;gap:6px;padding:3px 5px 3px 6px;border-radius:6px;
+.wk-item{position:relative;display:flex;align-items:flex-start;gap:6px;padding:3px 5px 3px 6px;border-radius:6px;
   border-left:2px solid var(--c,var(--line-strong));cursor:grab}
 .wk-item:hover{background:var(--surface-2)}
 .wk-item:active{cursor:grabbing}
 .wk-item .t{flex:1;min-width:0;font-size:12.3px;line-height:1.34;overflow-wrap:anywhere}
+.wk-item.hasp{padding-bottom:7px}
+.wk-item .wg{position:absolute;right:6px;bottom:2px;width:46px;height:2px;border-radius:2px;background:rgba(255,255,255,.10)}
+.wk-item .wg i{display:block;height:100%;width:var(--p,0%);background:var(--accent2);border-radius:2px}
+.wk-item.done .wg{opacity:.5}
 .wk-item .wc{flex:0 0 auto;font-family:var(--font-mono);font-size:10px;color:var(--muted);
   margin-top:2px;font-variant-numeric:tabular-nums}
 .wk-item .wc.full{color:var(--accent2)}
@@ -906,6 +926,7 @@ function rowOf(t){
   if(t.note) mid.append(el("span",{class:"note", text:t.note}));
   const tg = tagsOf(t);
   const pr = progressOf(t);
+  if(pr) mid.append(gaugeOf(t, pr));
   if(tg.length || pr){
     const tags = el("div",{class:"tags"}, tg.map(([txt,cls])=>el("span",{class:"tag "+cls, text:txt})));
     if(pr) tags.append(progressPill(t, pr));
@@ -917,6 +938,31 @@ function rowOf(t){
   return row;
 }
 
+function gaugeOf(t, pr){
+  const full = pr.done >= pr.total;
+  if(pr.total > 12){                                   // 칸이 많으면 막대 하나로
+    const g = el("div",{class:"gauge bar"+(full?" full":""),
+      title:`${pr.done}/${pr.total}${pr.unit||""}`});
+    g.append(el("i",{style:`--p:${Math.round(pr.done/pr.total*100)}%`}));
+    return g;
+  }
+  const g = el("div",{class:"gauge"+(full?" full":"")});
+  for(let i=0;i<pr.total;i++){
+    const isStep = pr.kind==="steps";
+    const on = isStep ? !!t.steps[i].done : i < pr.done;
+    g.append(el("button",{type:"button", class:"g"+(on?" on":""),
+      title: isStep ? t.steps[i].t : `${i+1}${pr.unit||""}까지`,
+      "aria-label": isStep ? t.steps[i].t : `${i+1}/${pr.total}`,
+      "aria-pressed": on ? "true" : "false",
+      onclick:(e)=>{
+        e.stopPropagation();
+        if(isStep){ toggleStep(t, i); return; }
+        const want = (t.count||0) === i+1 ? i : i+1;    // 같은 칸을 또 누르면 하나 뒤로
+        bump(t, want - (t.count||0));
+      }}));
+  }
+  return g;
+}
 function progressPill(t, pr){
   const full = pr.done >= pr.total;
   const pct = Math.round(pr.done / pr.total * 100);
@@ -1067,7 +1113,11 @@ function wkItem(t, withDate){
     onclick:(e)=>{ e.stopPropagation(); toggle(t); }}));
   n.append(el("span",{class:"t", text:(withDate ? dueLabel(t.due)+" · " : "")+t.title}));
   const pr = progressOf(t);
-  if(pr) n.append(el("span",{class:"wc"+(pr.done>=pr.total?" full":""), text:`${pr.done}/${pr.total}`}));
+  if(pr){
+    n.classList.add("hasp");
+    n.append(el("span",{class:"wc"+(pr.done>=pr.total?" full":""), text:`${pr.done}/${pr.total}`}));
+    n.append(el("span",{class:"wg"}, el("i",{style:`--p:${Math.round(pr.done/pr.total*100)}%`})));
+  }
   makeDraggable(n, t);
   return n;
 }

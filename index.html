@@ -253,6 +253,9 @@ body.collapsed .body{display:none}
 .help{font-size:11.5px;color:var(--muted);line-height:1.6}
 .help code{font-family:var(--font-mono);font-size:10.5px;color:var(--accent2);background:var(--surface);padding:0 3px;border-radius:3px}
 .help .hr{height:1px;background:var(--line);margin:9px 0}
+.sheet .sublbl{margin:11px 0 4px;font-size:11px;letter-spacing:.03em;color:var(--surface-muted,var(--muted))}
+.sheet .steps{margin:0;max-height:168px;overflow-y:auto;border-left:1px solid var(--line);padding-left:2px}
+.sheet .step .sx{opacity:.5}
 .help b{color:var(--surface-ink);font-weight:600}
 .copy{margin-top:7px;padding:5px 9px;border-radius:6px;border:1px solid var(--line);font-size:11.5px}
 .copy:hover{border-color:var(--line-strong)}
@@ -286,6 +289,45 @@ body.collapsed .body{display:none}
 .preview b.danger{color:var(--danger)}
 
 /* 촘촘 모드 — 같은 정보를 더 작은 면적에 */
+/* ── 개수 칸 · 세부목록 ── */
+.cnt{
+  display:inline-flex;align-items:center;height:19px;border:1px solid var(--line);
+  border-radius:999px;overflow:hidden;vertical-align:middle;
+  background:linear-gradient(to right, rgba(95,208,189,.20) var(--p,0%), var(--surface) var(--p,0%));
+}
+.cnt.full{border-color:rgba(95,208,189,.45)}
+.cnt .cb{width:18px;height:17px;display:grid;place-items:center;color:var(--muted);font-size:12px;line-height:1}
+.cnt .cb:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+.cnt .cb.tw{width:15px;pointer-events:none}
+.cnt .cb.tw svg{width:9px;height:9px;display:block;transition:transform .15s ease}
+.cnt .cb.tw.up svg{transform:rotate(180deg)}
+.cnt .cv{font-family:var(--font-mono);font-size:10.5px;padding:0 5px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cnt.full .cv{color:var(--accent2)}
+.cnt .cv.as-btn{cursor:pointer;padding-right:2px}
+.cnt .cv.as-btn:hover{color:var(--accent)}
+
+.steps{margin:5px 0 2px;padding-left:2px;border-left:1px solid var(--line)}
+.step{display:flex;align-items:flex-start;gap:6px;padding:2px 4px 2px 7px;border-radius:5px}
+.step:hover{background:var(--surface-2)}
+.step:hover .sx{opacity:.7}
+.step .sbox{flex:0 0 auto;width:12px;height:12px;margin-top:3px;border:1.4px solid var(--line-strong);
+  border-radius:3.5px;display:grid;place-items:center;color:transparent}
+.step .sbox svg{width:8px;height:8px;display:block}
+.step.done .sbox{background:var(--accent2);border-color:var(--accent2);color:#0d1118}
+.step .st{flex:1;min-width:0;font-size:12.2px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.step.done .st{text-decoration:line-through;text-decoration-color:var(--accent2);color:var(--muted)}
+.step .sx{flex:0 0 auto;opacity:0;font-size:10px;color:var(--muted);padding:0 2px;transition:opacity .12s}
+.step .sx:hover{opacity:1;color:#ff9c9c}
+.sadd{
+  display:block;width:calc(100% - 16px);margin:3px 0 0 7px;padding:2px 0;
+  background:none;border:0;border-bottom:1px dashed var(--line);
+  font-size:11.5px;color:var(--ink);
+}
+.sadd::placeholder{color:var(--muted);opacity:.55}
+.sadd:focus{outline:none;border-bottom-color:var(--accent)}
+body.dense .step{padding:1px 4px 1px 7px}
+body.dense .step .st{font-size:11.5px}
+
 /* ── 오른쪽: 날짜 판 ── */
 .wk-head{display:flex;align-items:center;gap:4px;height:36px;padding:0 9px 0 7px;flex:0 0 auto;border-bottom:1px solid var(--line)}
 .wk-head .sp{flex:1}
@@ -318,8 +360,14 @@ body.wide2 .wk-day{border-top:1px solid rgba(255,255,255,.045)}
 .wk-item:hover{background:var(--surface-2)}
 .wk-item:active{cursor:grabbing}
 .wk-item .t{flex:1;min-width:0;font-size:12.3px;line-height:1.34;overflow-wrap:anywhere}
-.wk-item.done{opacity:.5}
-.wk-item.done .t{text-decoration:line-through;color:var(--muted)}
+.wk-item .wc{flex:0 0 auto;font-family:var(--font-mono);font-size:10px;color:var(--muted);
+  margin-top:2px;font-variant-numeric:tabular-nums}
+.wk-item .wc.full{color:var(--accent2)}
+/* 끝낸 것은 사라지지 않는다. 그 날에 지워진 줄로 남아 기록이 된다. */
+.wk-item.done{opacity:.62;border-left-color:var(--accent2)}
+.wk-item.done .t{text-decoration:line-through;text-decoration-thickness:1.5px;
+  text-decoration-color:var(--accent2);color:var(--muted)}
+.wk-dh .ok{font-family:var(--font-mono);font-size:10.5px;color:var(--accent2);font-variant-numeric:tabular-nums}
 .wk-item .bx{flex:0 0 auto;width:13px;height:13px;margin-top:2px;border:1.4px solid var(--line-strong);
   border-radius:4px;display:grid;place-items:center;color:transparent;cursor:pointer}
 .wk-item .bx svg{width:9px;height:9px;display:block}
@@ -487,6 +535,7 @@ const FICO = {
   pin:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 1.9l4.5 4.5-2 .6-1 3.3-5.5-5.5 3.3-1z"/><path d="M5.6 10.4L2.2 13.8"/></svg>',
 };
 FICO.purge = FICO.del; FICO.unpin = FICO.pin; FICO.cleardate = FICO.date;
+FICO.steps = FICO.move; FICO.count = FICO.done;
 const ICON = {
   check:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.4l3.3 3.3L13 4.4"/></svg>',
   dots:'<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3.4" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="8" cy="12.6" r="1.25"/></svg>',
@@ -581,6 +630,9 @@ function parseInput(raw, fallbackLane){
   t = t.replace(/\s+([,.;:、·])(?=\s|$)/g, "")      // 낱말이 빠져 홀로 남은 부호
        .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, " ");  // 빈 괄호
   const title = t.replace(/\s+/g," ").trim().replace(/^[,.;:·\s]+|[,.;:·\s]+$/g,"") || String(raw).trim();
+  // "위시켓 5개 소화" 처럼 세어야 하는 일이면 개수 칸을 둔다
+  const cm = title.match(/(\d{1,3})\s*(개|장|건|곳|명|회|번|쪽|페이지|권|편|컷|세트|벌|통|부|가지)/);
+  if(cm && +cm[1] >= 2 && +cm[1] <= 999){ o.target = +cm[1]; o.unit = cm[2]; }
   return {...o, title};
 }
 function previewOf(p){
@@ -680,6 +732,7 @@ function addFromInput(raw){
     due: p.due || null,
     remindAt: p.time ? `${p.due||todayStr()}T${p.time}` : null,
     pri: p.pri || 0, done: false, recent: [], streak: 0,
+    target: p.target || 0, count: 0, unit: p.unit || "", steps: [],
     source: "widget", order: Date.now(), createdAt: now, updatedAt: now,
   };
   save(t);
@@ -687,6 +740,56 @@ function addFromInput(raw){
   flash(t.id);
   return t;
 }
+/* ───────── 진척: 개수 칸과 세부목록 ─────────
+   세부목록이 있으면 그것이 진척이고, 없고 개수 칸만 있으면 개수가 진척이다.
+   둘 중 하나가 꽉 차면 그 일은 끝난 것으로 본다. 반대도 같다. */
+function progressOf(t){
+  if(t.lane==="routine") return null;
+  if(t.steps && t.steps.length) return {kind:"steps", done:t.steps.filter(x=>x.done).length, total:t.steps.length, unit:""};
+  if(t.target > 0) return {kind:"count", done:Math.max(0,t.count||0), total:t.target, unit:t.unit||""};
+  return null;
+}
+function syncDone(t){
+  const pr = progressOf(t);
+  if(!pr) return;
+  const full = pr.done >= pr.total;
+  if(full && !t.done){ t.done = true; t.doneAt = new Date().toISOString(); }
+  else if(!full && t.done){ t.done = false; t.doneAt = null; }
+}
+function bump(t, d){
+  if(!(t.target > 0)) return;
+  const before = JSON.parse(JSON.stringify(t));
+  t.count = Math.max(0, Math.min(t.target, (t.count||0) + d));
+  syncDone(t);
+  lastTouched = t.id;
+  save(t);
+  pushUndo(before, `${t.count}/${t.target}${t.unit||""}` + (t.done ? " — 끝" : ""));
+}
+function toggleStep(t, i){
+  if(!(t.steps && t.steps[i])) return;
+  const before = JSON.parse(JSON.stringify(t));
+  t.steps[i].done = !t.steps[i].done;
+  syncDone(t);
+  lastTouched = t.id;
+  save(t);
+  pushUndo(before, (t.steps[i].done ? "" : "되살림 — ") + t.steps[i].t);
+}
+function addSteps(t, items){
+  const list = items.map(x=>String(x).trim()).filter(Boolean).slice(0,40);
+  if(!list.length) return 0;
+  const before = JSON.parse(JSON.stringify(t));
+  const have = new Set((t.steps||[]).map(x=>normTitle(x.t)));
+  const add = list.filter(x=>!have.has(normTitle(x)));
+  if(!add.length){ showToast(`${t.title} — 이미 들어 있습니다`); return 0; }
+  t.steps = [...(t.steps||[]), ...add.map(x=>({t:x, done:false}))];
+  if(t.done) syncDone(t);                 // 끝난 일에 할 것이 생기면 다시 열린다
+  lastTouched = t.id;
+  openSteps.add(t.id);
+  save(t); flash(t.id);
+  pushUndo(before, `세부 ${add.length}개 넣음`);
+  return add.length;
+}
+
 function setDone(t, want){
   const today = todayStr();
   if(t.lane==="routine"){
@@ -701,6 +804,16 @@ function setDone(t, want){
   } else {
     t.done = want;
     t.doneAt = want ? new Date().toISOString() : null;
+    const pr = progressOf(t);
+    if(pr){
+      if(want){                                     // 끝냄 = 칸을 다 채운다
+        if(pr.kind==="count") t.count = t.target;
+        else t.steps = t.steps.map(x=>({...x, done:true}));
+      } else if(pr.done >= pr.total){               // 되살림 = 마지막 하나만 되돌린다
+        if(pr.kind==="count") t.count = Math.max(0, t.target-1);
+        else { const last = t.steps.length-1; t.steps = t.steps.map((x,i)=> i===last ? {...x, done:false} : x); }
+      }
+    }
   }
   save(t);
 }
@@ -727,6 +840,8 @@ function undo(){
 /* ───────── 그리기 ───────── */
 const lanesBox = $("#lanes");
 let flashId = null;
+const openSteps = new Set(LS.get("ttw.opensteps.v1",[]));
+const saveOpenSteps = ()=> LS.set("ttw.opensteps.v1",[...openSteps]);
 
 function sortedOf(laneId){
   return [...tasks.values()].filter(t=>t.lane===laneId)
@@ -770,7 +885,7 @@ function tagsOf(t){
       const d = dayDiff(t.due, todayStr());
       out.push([dueLabel(t.due), d<0 ? "late" : d===0 ? "hot" : ""]);
     }
-    if(t.steps && t.steps.length) out.push([`${t.steps.filter(s=>s.done).length}/${t.steps.length} 단계`,""]);
+
   }
   if(t.remindAt && !isDone(t)) out.push([String(t.remindAt).slice(11,16)+" 알림",""]);
   if(t.pri) out.push(["!".repeat(t.pri),"hot"]);
@@ -790,10 +905,61 @@ function rowOf(t){
   mid.append(title);
   if(t.note) mid.append(el("span",{class:"note", text:t.note}));
   const tg = tagsOf(t);
-  if(tg.length) mid.append(el("div",{class:"tags"}, tg.map(([txt,cls])=>el("span",{class:"tag "+cls, text:txt}))));
+  const pr = progressOf(t);
+  if(tg.length || pr){
+    const tags = el("div",{class:"tags"}, tg.map(([txt,cls])=>el("span",{class:"tag "+cls, text:txt})));
+    if(pr) tags.append(progressPill(t, pr));
+    mid.append(tags);
+  }
+  if(pr && pr.kind==="steps" && openSteps.has(t.id)) mid.append(stepList(t));
   row.append(mid);
   row.append(el("button",{class:"more", "aria-label":"더보기", html:ICON.dots, onclick:(e)=>openRowSheet(t, e)}));
   return row;
+}
+
+function progressPill(t, pr){
+  const full = pr.done >= pr.total;
+  const pct = Math.round(pr.done / pr.total * 100);
+  const box = el("span",{class:"cnt"+(full?" full":""), style:`--p:${pct}%`});
+  if(pr.kind==="count"){
+    box.append(el("button",{type:"button", class:"cb", text:"−", "aria-label":"하나 줄이기",
+      onclick:(e)=>{ e.stopPropagation(); bump(t,-1); }}));
+    box.append(el("span",{class:"cv", text:`${pr.done}/${pr.total}${pr.unit}`}));
+    box.append(el("button",{type:"button", class:"cb", text:"+", "aria-label":"하나 더 했음",
+      onclick:(e)=>{ e.stopPropagation(); bump(t,+1); }}));
+  } else {
+    const on = openSteps.has(t.id);
+    box.append(el("button",{type:"button", class:"cv as-btn", text:`세부 ${pr.done}/${pr.total}`,
+      "aria-expanded":on?"true":"false",
+      onclick:(e)=>{ e.stopPropagation(); if(on) openSteps.delete(t.id); else openSteps.add(t.id); saveOpenSteps(); render(); }}));
+    box.append(el("span",{class:"cb tw"+(on?" up":""), html:ICON.tw, "aria-hidden":"true"}));
+  }
+  return box;
+}
+function stepList(t){
+  const box = el("div",{class:"steps"});
+  (t.steps||[]).forEach((st,i)=>{
+    box.append(el("div",{class:"step"+(st.done?" done":"")},
+      el("button",{type:"button", class:"sbox", "aria-pressed":st.done?"true":"false",
+        "aria-label":st.done?"되살리기":"끝내기", html:ICON.check, onclick:()=>toggleStep(t,i)}),
+      el("span",{class:"st", text:st.t}),
+      el("button",{type:"button", class:"sx", "aria-label":"이 세부 빼기", text:"✕", onclick:()=>{
+        const before = JSON.parse(JSON.stringify(t));
+        t.steps = t.steps.filter((_,j)=>j!==i);
+        syncDone(t); save(t); pushUndo(before, "세부 뺌: "+st.t);
+      }})));
+  });
+  const add = el("input",{class:"sadd", type:"text", placeholder:"세부 더하기 — Enter"});
+  add.addEventListener("keydown",(e)=>{
+    if(e.key==="Enter" && !e.isComposing){
+      e.preventDefault();
+      const v = add.value.trim();
+      if(!v) return;
+      addSteps(t, v.split(/[,·、]|\s+그리고\s+|\s+하고\s+/));
+    }
+  });
+  box.append(add);
+  return box;
 }
 
 const HINTS = {
@@ -900,6 +1066,8 @@ function wkItem(t, withDate){
   n.append(el("button",{class:"bx", "aria-label":t.done?"되살리기":"끝내기", html:ICON.check,
     onclick:(e)=>{ e.stopPropagation(); toggle(t); }}));
   n.append(el("span",{class:"t", text:(withDate ? dueLabel(t.due)+" · " : "")+t.title}));
+  const pr = progressOf(t);
+  if(pr) n.append(el("span",{class:"wc"+(pr.done>=pr.total?" full":""), text:`${pr.done}/${pr.total}`}));
   makeDraggable(n, t);
   return n;
 }
@@ -941,13 +1109,15 @@ function renderWeek(){
     const list = all.filter(t=>t.due===key && !inLate.has(t.id))
       .sort((a,b)=> (a.done?1:0)-(b.done?1:0) || (b.pri||0)-(a.pri||0) || (a.title>b.title?1:-1));
     const open = list.filter(t=>!t.done).length;
+    const fin = list.length - open;
     const box = el("div",{class:"wk-day"+(key===ts?" today":"")+(d.getDay()===6?" sat":"")+(d.getDay()===0?" sun":"")});
     box.append(el("div",{class:"wk-dh"},
       el("span",{class:"d", text:`${d.getMonth()+1}/${d.getDate()}`}),
       el("span",{class:"wd", text:WD[d.getDay()]}),
       key===ts ? el("span",{class:"wd", style:"color:var(--accent)", text:"오늘"}) : null,
       el("span",{class:"sp"}),
-      el("span",{class:"n"+(open>=4?" heavy":""), text: open ? String(open) : ""})));
+      el("span",{class:"n"+(open>=4?" heavy":""), text: open ? String(open) : ""}),
+      fin ? el("span",{class:"ok", text:"✓"+fin}) : null));
     if(list.length) for(const t of list) box.append(wkItem(t));
     else box.append(el("div",{class:"wk-empty", text:"—"}));
     dropZone(box, key);
@@ -1052,11 +1222,45 @@ function openRowSheet(t){
       onclick:(e)=>{ const b=e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed")==="true"?"false":"true"); }})));
     days.style.display = rep.value==="weekly" ? "flex" : "none";
     rep.onchange = ()=>{ days.style.display = rep.value==="weekly" ? "flex" : "none"; };
-    grid.append(el("label",{text:"제목"}), title, el("label",{text:"메모"}), note, el("label",{text:"기한"}), due, el("label",{text:"알림"}), time, el("label",{text:"반복"}), rep);
+    const cntv = el("input",{type:"number", min:"0", max:"999", value:String(t.target||0), title:"0 이면 개수 칸 없음"});
+    const unitv = el("input",{type:"text", value:t.unit||"", placeholder:"개 · 장 · 건", maxlength:"4"});
+    const cwrap = el("div",{style:"display:flex;gap:6px"}, cntv, unitv);
+    grid.append(el("label",{text:"제목"}), title, el("label",{text:"메모"}), note,
+      el("label",{text:"개수 칸"}), cwrap,
+      el("label",{text:"기한"}), due, el("label",{text:"알림"}), time, el("label",{text:"반복"}), rep);
     s.append(grid, days);
     const picks = el("div",{class:"lanepick"}, LANES.map(l=>el("button",{type:"button", text:l.short, style:`--c:${l.c}`, "aria-pressed":t.lane===l.id?"true":"false",
       onclick:(e)=>{ [...e.currentTarget.parentNode.children].forEach(b=>b.setAttribute("aria-pressed","false")); e.currentTarget.setAttribute("aria-pressed","true"); }})));
     s.append(picks);
+
+    // 세부목록 — 저장을 눌러야 반영된다
+    let draft = (t.steps||[]).map(x=>({t:x.t, done:!!x.done}));
+    const sbox = el("div",{class:"steps"});
+    const paintSteps = ()=>{
+      sbox.innerHTML = "";
+      draft.forEach((st,i)=>{
+        sbox.append(el("div",{class:"step"+(st.done?" done":"")},
+          el("button",{type:"button", class:"sbox", html:ICON.check, "aria-pressed":st.done?"true":"false",
+            "aria-label":st.done?"되살리기":"끝내기", onclick:()=>{ st.done=!st.done; paintSteps(); }}),
+          el("span",{class:"st", text:st.t}),
+          el("button",{type:"button", class:"sx", text:"✕", "aria-label":"빼기",
+            onclick:()=>{ draft.splice(i,1); paintSteps(); }})));
+      });
+      const ad = el("input",{class:"sadd", type:"text", placeholder:"세부 더하기 — 쉼표로 여러 개, Enter"});
+      ad.addEventListener("keydown",(e)=>{
+        if(e.key==="Enter" && !e.isComposing){
+          e.preventDefault();
+          const v = ad.value.trim(); if(!v) return;
+          for(const x of splitItems(v)) if(!draft.some(d=>normTitle(d.t)===normTitle(x))) draft.push({t:x, done:false});
+          paintSteps();
+          const nx = sbox.querySelector(".sadd"); if(nx) nx.focus();
+        }
+      });
+      sbox.append(ad);
+    };
+    paintSteps();
+    s.append(el("div",{class:"sublbl", text:"세부목록"}), sbox);
+
     s.append(el("div",{class:"acts"},
       el("button",{class:"pri", text:"저장", onclick:()=>{
         const before = JSON.parse(JSON.stringify(t));
@@ -1068,6 +1272,12 @@ function openRowSheet(t){
         t.remindAt = time.value ? `${t.due||todayStr()}T${time.value}` : null;
         const pick = [...picks.children].findIndex(b=>b.getAttribute("aria-pressed")==="true");
         if(pick>=0) t.lane = LANES[pick].id;
+        t.target = Math.max(0, Math.min(999, parseInt(cntv.value,10) || 0));
+        t.unit = t.target ? (unitv.value.trim() || t.unit || "") : "";
+        t.count = t.target ? Math.min(t.count||0, t.target) : 0;
+        t.steps = draft;
+        if(draft.length) openSteps.add(t.id);
+        syncDone(t);
         undoStack.push([before]);
         save(t); closeSheet();
       }}),
@@ -1082,7 +1292,7 @@ function openRowSheet(t){
 
 
 /* ───────── 명령 해석 ── 같은 칸에서 빼기·끝내기·미루기·옮기기 ───────── */
-const DEICTIC = /^(이것|이거|그것|그거|저것|저거|방금|그|이|저)\s*$/;
+const DEICTIC = /^(?:이것|이거|그것|그거|저것|저거|방금|그|이|저)\s*(?:일|거|것|작업|건)?\s*$/;
 const CMDS = [
   {k:"unpin",  re:/\s*(?:고정|핀)\s*(?:해제|풀어줘|풀어|빼줘|빼)\s*$/,                      verb:"고정 해제"},
   {k:"pin",    re:/\s*(?:고정해줘|고정|핀\s*꽂아줘|핀)\s*$/,                                 verb:"고정"},
@@ -1095,6 +1305,16 @@ const LANE_WORDS = [[/루틴|매일|정기/,"routine"],[/해야|할\s*일/,"must
 const MOVE_RE = /\s*(루틴|매일|정기|해야|하고\s*싶은?|하고싶|목표)\s*(?:으)?로\s*(?:옮겨줘|옮겨|보내줘|보내|바꿔줘|바꿔|넣어줘|넣어)?\s*$/;
 const DATE_RE = /\s*(오늘|내일|모레|다음\s*주|이번\s*주\s*[일월화수목금토]요일|[일월화수목금토]요일|\d{1,2}[\/.]\d{1,2}|\d{1,2}월\s?\d{1,2}일)\s*(?:으)?로\s*(?:미뤄줘|미뤄|옮겨줘|옮겨|바꿔줘|바꿔|잡아줘|잡아)?\s*$/;
 const CLEARDATE_RE = /\s*(?:기한|날짜|마감)\s*(?:을|를)?\s*(?:없애줘|없애|지워줘|지워|빼줘|빼)\s*$/;
+// 세부목록 넣기. 두 가지 어순을 다 받는다.
+//  ① "착용컷 랜딩 세부목록에 카피 쓰기, 이미지 고르기 넣어줘"
+//  ② "그 일에 대해 카피 쓰기, 이미지 고르기 세부목록에 넣어줘"
+const STEP_W = "(?:세부\\s*목록|세부|하위\\s*목록|하위|소\\s*목록|체크\\s*리스트|단계|할\\s*일\\s*목록)";
+const STEP_V = "(?:넣어줘|넣어|넣자|추가해줘|추가해|추가|포함시켜줘|포함시켜|포함해줘|포함|적어줘|적어|만들어줘|만들어)";
+const STEP_B = new RegExp("^(.+?)\\s*(?:에\\s*대해서?|에\\s*관해서?|의)\\s*(.+?)\\s*(?:를|을)?\\s*"+STEP_W+"\\s*(?:에다|에|으로|로)?\\s*"+STEP_V+"$");
+const STEP_A = new RegExp("^(.+?)\\s*(?:에\\s*대해서?|에\\s*관해서?|의)?\\s*"+STEP_W+"\\s*(?:에다|에|으로|로)?\\s*(?:는)?\\s*(.+?)\\s*(?:를|을)?\\s*"+STEP_V+"$");
+const splitItems = (x)=> String(x).split(/\s*(?:,|·|、|\/|그리고|하고|랑|이랑|및)\s*/).map(v=>v.trim()).filter(Boolean);
+// "위시켓 2개 했어" — 개수 칸을 그만큼 올린다
+const COUNT_RE = /\s*(\d{1,3})\s*(?:개|장|건|곳|명|회|번|쪽|페이지|권|편|컷|세트|벌|통|부|가지)?\s*(?:더\s*)?(?:했어|했다|함|끝냈어|끝냄|처리했어|처리함|완료)\s*$/;
 
 function stripParticle(t){ return String(t).replace(/\s*(?:은|는|이|가|을|를|도|만|좀|의)\s*$/,"").trim(); }
 const stripPunct = (t)=> String(t).replace(/[!?.~、。\s]+$/,"").trim();
@@ -1122,6 +1342,17 @@ function readCommand(raw){
   if(PURGE.test(t)) return {kind:"purge", verb:"끝낸 일 정리"};
   let m;
   if((m = t.match(CLEARDATE_RE))) return {kind:"cleardate", verb:"기한 없앰", target:stripParticle(t.slice(0,m.index))};
+  for(const re of [STEP_B, STEP_A]){
+    const h = t.match(re);
+    if(h && h[1] && h[2]){
+      const items = splitItems(h[2]);
+      if(items.length) return {kind:"steps", items, verb:`세부 ${items.length}개 넣음`, target:stripParticle(h[1])};
+    }
+  }
+  if((m = t.match(COUNT_RE)) && m.index > 0){
+    const n = +m[1];
+    if(n>=1 && n<=999) return {kind:"count", amount:n, verb:`${n} 더함`, target:stripParticle(t.slice(0,m.index))};
+  }
   if((m = t.match(MOVE_RE))){
     const w = m[1];
     const lane = (LANE_WORDS.find(([re])=>re.test(w))||[])[1];
@@ -1180,6 +1411,8 @@ function poolFor(kind){
   const all = [...tasks.values()];
   if(kind==="undone") return all.filter(isDone);
   if(kind==="done") return all.filter(t=>!isDone(t));
+  if(kind==="count") return all.filter(t=>t.target > 0);
+  if(kind==="steps") return all.filter(t=>t.lane!=="routine");
   return all;
 }
 
@@ -1189,6 +1422,22 @@ function mutate(cmd, t){                       // 되돌리기·알림 없이 �
     const want = cmd.kind==="done";
     if(isDone(t)===want) return false;
     setDone(t, want); return true;
+  }
+  if(cmd.kind==="steps"){
+    const have = new Set((t.steps||[]).map(x=>normTitle(x.t)));
+    const add = cmd.items.map(x=>String(x).trim()).filter(Boolean)
+      .filter(x=>!have.has(normTitle(x))).slice(0,40);
+    if(!add.length) return false;
+    t.steps = [...(t.steps||[]), ...add.map(x=>({t:x, done:false}))];
+    syncDone(t);
+    openSteps.add(t.id); saveOpenSteps();
+    save(t); return true;
+  }
+  if(cmd.kind==="count"){
+    if(!(t.target>0)) return false;
+    const c = Math.max(0, Math.min(t.target, (t.count||0) + cmd.amount));
+    if(c === (t.count||0)) return false;
+    t.count = c; syncDone(t); save(t); return true;
   }
   if(cmd.kind==="pin") t.pinned = true;
   else if(cmd.kind==="unpin") t.pinned = false;
@@ -1200,7 +1449,12 @@ function mutate(cmd, t){                       // 되돌리기·알림 없이 �
 function applyCommand(cmd, t){
   const before = JSON.parse(JSON.stringify(t));
   lastTouched = t.id;
-  if(!mutate(cmd, t)){ showToast(`${t.title} — 이미 ${cmd.kind==="done"?"끝난":"열린"} 항목입니다`); return; }
+  if(!mutate(cmd, t)){
+    const why = cmd.kind==="steps" ? "이미 들어 있습니다"
+      : cmd.kind==="count" ? (t.target>0 ? "이미 다 채웠습니다" : "개수 칸이 없습니다")
+      : `이미 ${cmd.kind==="done"?"끝난":"열린"} 항목입니다`;
+    showToast(`${t.title} — ${why}`); return;
+  }
   if(cmd.kind!=="del") flash(t.id);
   pushUndo(before, cmd.verb);
 }

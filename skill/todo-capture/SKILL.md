@@ -66,7 +66,10 @@ mcp__claude-artifacts__db_write
 | `done` | `false` |
 | `recent` | routine 이면 `[]` |
 | `streak` | routine 이면 `0` |
-| `steps` | goal 이고 단계가 분명할 때만 `[{t:"...",done:false}]` |
+| `target` | 세어야 하는 일이면 개수 (예: "5개 소화" → `5`). 아니면 `0` |
+| `count` | 새 항목이면 `0` |
+| `unit` | `target` 이 있을 때 "개" "장" "건" 등. 아니면 `""` |
+| `steps` | 파생된 일이 분명할 때 `[{t:"...",done:false}]`. 아니면 `[]` |
 | `order` | 밀리초 타임스탬프 |
 | `source` | **반드시 `"claude"`** |
 | `createdAt` `updatedAt` | ISO 문자열 |
@@ -110,6 +113,21 @@ mcp__claude-artifacts__db_write
 3. 같은 일이면 `op:"merge"`, `ifVersion:<version>` 으로 `{due}` (또는 `remindAt`,
    `pri`) 만 바꾼다. 제목은 건드리지 않는다
 4. 한 줄로 알린다: `→ 투두: 의전차량 예약 · 금요일 붙임`
+
+## 5-2. 개수와 세부목록
+
+**개수.** "위시켓 5개 소화", "샘플 30장 보정"처럼 셀 수 있는 일이면 `target` 과
+`unit` 을 채운다. 사용자가 "3개 했어"라고 하면 그 항목의 `count` 를 올린다
+(`op:"merge"`, `ifVersion`). `count >= target` 이 되면 `done:true` 도 같이 넣는다.
+
+**세부목록.** 하나의 일에서 파생된 일들이 나오면 **새 항목을 여러 개 만들지 않는다.**
+부모 항목의 `steps` 에 넣는다.
+
+- "착용컷 랜딩에 카피 쓰기, 모바일 점검 넣어줘" → 그 항목 `steps` 에 두 개 추가
+- 기존 `steps` 를 `db_get` 으로 읽어 **뒤에 이어 붙인다.** 통째로 덮지 않는다
+- 이미 같은 이름이 있으면 넣지 않는다
+- 모든 `steps` 가 `done` 이면 부모도 `done:true`
+- 각각이 따로 기한을 갖거나 독립해서 다룰 일이면 세부가 아니라 별도 항목으로 만든다
 
 ## 6. 하지 않을 것
 

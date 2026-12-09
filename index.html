@@ -57,7 +57,13 @@ input,select,textarea{font:inherit;color:inherit}
 ::-webkit-scrollbar-track{background:transparent}
 
 /* ── 틀 ── */
-.app{display:flex;flex-direction:column;height:100%;width:min(100%,440px)}
+.app{display:flex;flex-direction:column;height:100%;width:100%}
+.body{flex:1 1 auto;min-height:0;display:flex}
+.col-main{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;max-width:440px}
+.col-week{display:none}
+body.wide .col-main{flex:0 0 404px;max-width:404px}
+body.wide .col-week{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;border-left:1px solid var(--line)}
+body.collapsed .body{display:none}
 .pad{padding-inline:12px}
 
 /* ── 상단 끌기 띠 ── */
@@ -280,6 +286,53 @@ input,select,textarea{font:inherit;color:inherit}
 .preview b.danger{color:var(--danger)}
 
 /* 촘촘 모드 — 같은 정보를 더 작은 면적에 */
+/* ── 오른쪽: 날짜 판 ── */
+.wk-head{display:flex;align-items:center;gap:4px;height:36px;padding:0 9px 0 7px;flex:0 0 auto;border-bottom:1px solid var(--line)}
+.wk-head .sp{flex:1}
+.wk-nav{width:21px;height:21px;display:grid;place-items:center;border-radius:5px;color:var(--muted)}
+.wk-nav:hover{background:var(--surface-2);color:var(--ink)}
+.wk-nav svg{width:13px;height:13px;display:block}
+.wk-title{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.01em;color:var(--ink);white-space:nowrap}
+.wk-now{font-size:11px;color:var(--muted);padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+.wk-now:hover{color:var(--ink);border-color:var(--line-strong)}
+.wk-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:6px 9px 16px}
+
+.wk-day{border-radius:9px;padding:3px 5px 5px;margin-top:3px;border:1px dashed transparent}
+.wk-day.today{background:rgba(255,255,255,.04)}
+.wk-day.over,.wk-sec.over{border-color:var(--accent);background:rgba(255,180,84,.09)}
+.wk-dh{display:flex;align-items:baseline;gap:6px;padding:2px 3px 3px}
+.wk-dh .d{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wk-day.today .wk-dh .d{color:var(--accent);font-weight:600}
+.wk-dh .wd{font-size:11px;color:var(--muted)}
+.wk-day.sat .wk-dh .wd{color:var(--lane-want)}
+.wk-day.sun .wk-dh .wd{color:var(--lane-goal)}
+.wk-dh .sp{flex:1}
+.wk-dh .n{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wk-dh .n.heavy{color:var(--accent)}
+.wk-day + .wk-day{border-top:1px solid rgba(255,255,255,.045)}
+body.wide2 .wk-days{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-content:start}
+body.wide2 .wk-day{border-top:1px solid rgba(255,255,255,.045)}
+
+.wk-item{display:flex;align-items:flex-start;gap:6px;padding:3px 5px 3px 6px;border-radius:6px;
+  border-left:2px solid var(--c,var(--line-strong));cursor:grab}
+.wk-item:hover{background:var(--surface-2)}
+.wk-item:active{cursor:grabbing}
+.wk-item .t{flex:1;min-width:0;font-size:12.3px;line-height:1.34;overflow-wrap:anywhere}
+.wk-item.done{opacity:.5}
+.wk-item.done .t{text-decoration:line-through;color:var(--muted)}
+.wk-item .bx{flex:0 0 auto;width:13px;height:13px;margin-top:2px;border:1.4px solid var(--line-strong);
+  border-radius:4px;display:grid;place-items:center;color:transparent;cursor:pointer}
+.wk-item .bx svg{width:9px;height:9px;display:block}
+.wk-item.done .bx{background:var(--accent2);border-color:var(--accent2);color:#0d1118}
+.wk-empty{font-size:11px;color:var(--muted);opacity:.45;padding:1px 7px 2px}
+
+.wk-late{border:1px solid rgba(255,150,150,.28);background:rgba(255,150,150,.07);border-radius:9px;padding:5px 6px 6px;margin-bottom:7px}
+.wk-late .hd{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#ff9c9c;padding:0 3px 3px}
+.wk-late .hd .sp{flex:1}
+.wk-pull{font-size:11px;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.wk-sec{margin-top:11px;padding:4px 5px 6px;border-top:1px solid var(--line);border-radius:0 0 9px 9px;border-left:1px dashed transparent;border-right:1px dashed transparent;border-bottom:1px dashed transparent}
+.row.dragging{opacity:.4}
+
 /* 접기 — 창을 숨기지 않고 제목줄만 남긴다. 숨기면 되돌릴 길이 없을 수 있다. */
 body.collapsed .meter,
 body.collapsed .compose,
@@ -342,6 +395,9 @@ body.dense .today,body.dense .left-count{font-size:11px}
 
   <div class="meter"><i id="meterfill"></i></div>
 
+  <div class="body">
+   <div class="col-main">
+
   <section class="compose">
     <div class="field">
       <span class="fico" id="fieldicon" aria-hidden="true"></span>
@@ -364,6 +420,24 @@ body.dense .today,body.dense .left-count{font-size:11px}
   </div>
 
   <div class="scroll" id="lanes"></div>
+
+   </div><!-- /col-main -->
+
+   <aside class="col-week" id="week">
+     <div class="wk-head">
+       <button class="wk-nav" id="wk-prev" title="지난 주" aria-label="지난 주">
+         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.4L5.4 8l4.6 4.6"/></svg>
+       </button>
+       <span class="wk-title" id="wk-title">—</span>
+       <button class="wk-nav" id="wk-next" title="다음 주" aria-label="다음 주">
+         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.4L10.6 8 6 12.6"/></svg>
+       </button>
+       <span class="sp"></span>
+       <button class="wk-now" id="wk-now">이번 주</button>
+     </div>
+     <div class="wk-scroll" id="wk-body"></div>
+   </aside>
+  </div><!-- /body -->
 
   <footer class="statusbar">
     <span class="dot" id="dot"></span>
@@ -558,7 +632,7 @@ function isLate(t){ return t.lane!=="routine" && !t.done && t.due && dayDiff(t.d
 
 /* ───────── 상태 ───────── */
 let tasks = new Map(Object.entries(LS.get(K.tasks,{})));
-let ui = Object.assign({lane:"must", collapsed:{}, showDone:false, opacity:84, ghost:false, dense:false, focus:false, corner:"top_right", snapOnOpen:true}, LS.get(K.ui,{}));
+let ui = Object.assign({lane:"must", collapsed:{}, showDone:false, opacity:84, ghost:false, dense:false, focus:false, corner:"top_right", snapOnOpen:true, week:true}, LS.get(K.ui,{}));
 let localOnly = new Set(LS.get(K.local,[]));
 let db = null, user = null, desktop = null, dbLive = false, loadedOnce = false;
 let lastTouched = null;
@@ -708,6 +782,7 @@ function rowOf(t){
   const lane = LANE[t.lane];
   const done = isDone(t);
   const row = el("div",{class:"row"+(done?" done":"")+(isLate(t)?" late":""), style:`--c:${lane.c}`+(isToday(t)?"":";opacity:.62")+(flashId===t.id?";background:var(--surface-2)":""), "data-id":t.id});
+  if(t.lane!=="routine") makeDraggable(row, t);
   if(t.pinned) row.append(el("span",{class:"pin"}));
   row.append(el("button",{class:"box", "aria-pressed":done?"true":"false", "aria-label":done?"되살리기":"끝내기", html:ICON.check, onclick:()=>toggle(t)}));
   const mid = el("div",{class:"mid"});
@@ -770,8 +845,144 @@ function render(){
     box.append(rows);
     lanesBox.append(box);
   }
+  renderWeek();
   syncDesktopBits();
 }
+
+/* ───────── 오른쪽: 날짜 판 ─────────
+   왼쪽은 "무엇을" (갈래별), 오른쪽은 "언제" (날짜별).
+   왼쪽에서 끌어다 놓으면 그 날짜가 잡힌다. */
+const weekBox = $("#wk-body");
+let weekOff = 0, dragId = null;
+
+function monOf(d){ const x = new Date(d.getFullYear(),d.getMonth(),d.getDate()); const w = x.getDay(); return addDays(x, w===0 ? -6 : 1-w); }
+function datedTasks(){ return [...tasks.values()].filter(t=>t.lane!=="routine" && t.due); }
+
+function setDue(t, ymd){
+  if((t.due||"") === (ymd||"")) return;
+  const before = JSON.parse(JSON.stringify(t));
+  if(ymd) t.due = ymd; else delete t.due;
+  save(t);
+  pushUndo(before, ymd ? dueLabel(ymd)+"로 옮김" : "날짜 뗌");
+}
+
+function makeDraggable(node, t){
+  node.setAttribute("draggable","true");
+  node.addEventListener("dragstart",(e)=>{
+    dragId = t.id;
+    node.classList.add("dragging");
+    try{ e.dataTransfer.setData("text/plain", t.id); e.dataTransfer.effectAllowed = "move"; }catch(_){}
+  });
+  node.addEventListener("dragend",()=>{ dragId = null; node.classList.remove("dragging"); });
+}
+function dropZone(node, ymd){
+  node.addEventListener("dragover",(e)=>{
+    if(!dragId) return;
+    e.preventDefault(); try{ e.dataTransfer.dropEffect = "move"; }catch(_){}
+    node.classList.add("over");
+  });
+  node.addEventListener("dragleave",()=> node.classList.remove("over"));
+  node.addEventListener("drop",(e)=>{
+    e.preventDefault(); node.classList.remove("over");
+    let id = dragId;
+    try{ id = e.dataTransfer.getData("text/plain") || dragId; }catch(_){}
+    dragId = null;
+    const t = tasks.get(id);
+    if(!t || t.lane==="routine") return;
+    setDue(t, ymd);
+  });
+}
+
+function wkItem(t, withDate){
+  const lane = LANE[t.lane] || LANES[1];
+  const n = el("div",{class:"wk-item"+(t.done?" done":""), style:`--c:${lane.c}`, "data-id":t.id,
+    title:(withDate?dueLabel(t.due)+" · ":"")+t.title+" — 끌어서 날짜 바꾸기"});
+  n.append(el("button",{class:"bx", "aria-label":t.done?"되살리기":"끝내기", html:ICON.check,
+    onclick:(e)=>{ e.stopPropagation(); toggle(t); }}));
+  n.append(el("span",{class:"t", text:(withDate ? dueLabel(t.due)+" · " : "")+t.title}));
+  makeDraggable(n, t);
+  return n;
+}
+
+function renderWeek(){
+  if(!weekBox || !document.body.classList.contains("wide")) return;
+  const mon = addDays(monOf(new Date()), weekOff*7);
+  const days = Array.from({length:7},(_,i)=>addDays(mon,i));
+  const end = days[6];
+  $("#wk-title").textContent = `${mon.getMonth()+1}/${mon.getDate()} – ${end.getMonth()+1}/${end.getDate()}`
+    + (weekOff===0 ? " 이번 주" : weekOff===1 ? " 다음 주" : weekOff===-1 ? " 지난 주" : "");
+  $("#wk-now").style.visibility = weekOff ? "visible" : "hidden";
+  weekBox.innerHTML = "";
+  const ts = todayStr();
+  const all = datedTasks();
+
+  // 밀린 것 — 가장 먼저 눈에 들어와야 한다
+  const late = all.filter(t=>!t.done && dayDiff(t.due, ts) < 0).sort((a,b)=> a.due < b.due ? -1 : 1);
+  const lateShown = late.length && weekOff===0;
+  const inLate = lateShown ? new Set(late.map(t=>t.id)) : new Set();
+  if(lateShown){
+    const box = el("div",{class:"wk-late"});
+    box.append(el("div",{class:"hd"},
+      el("span",{text:`밀린 것 ${late.length}`}),
+      el("span",{class:"sp"}),
+      el("button",{class:"wk-pull", text:"오늘로 당기기", onclick:()=>{
+        const before = late.map(t=>JSON.parse(JSON.stringify(t)));
+        for(const t of late){ t.due = ts; save(t); }
+        pushUndo(before, "오늘로 당김");
+      }})));
+    for(const t of late) box.append(wkItem(t, true));
+    weekBox.append(box);
+  }
+
+  // 그 주의 가장 바쁜 날을 기준으로 막대 길이를 맞춘다
+  const daysWrap = el("div",{class:"wk-days"});
+  days.forEach((d)=>{
+    const key = toStr(d);
+    const list = all.filter(t=>t.due===key && !inLate.has(t.id))
+      .sort((a,b)=> (a.done?1:0)-(b.done?1:0) || (b.pri||0)-(a.pri||0) || (a.title>b.title?1:-1));
+    const open = list.filter(t=>!t.done).length;
+    const box = el("div",{class:"wk-day"+(key===ts?" today":"")+(d.getDay()===6?" sat":"")+(d.getDay()===0?" sun":"")});
+    box.append(el("div",{class:"wk-dh"},
+      el("span",{class:"d", text:`${d.getMonth()+1}/${d.getDate()}`}),
+      el("span",{class:"wd", text:WD[d.getDay()]}),
+      key===ts ? el("span",{class:"wd", style:"color:var(--accent)", text:"오늘"}) : null,
+      el("span",{class:"sp"}),
+      el("span",{class:"n"+(open>=4?" heavy":""), text: open ? String(open) : ""})));
+    if(list.length) for(const t of list) box.append(wkItem(t));
+    else box.append(el("div",{class:"wk-empty", text:"—"}));
+    dropZone(box, key);
+    daysWrap.append(box);
+  });
+  weekBox.append(daysWrap);
+
+  // 날짜 없음 — 여기서 끌어다 날짜를 준다
+  const none = [...tasks.values()].filter(t=>t.lane!=="routine" && !t.due && !t.done)
+    .sort((a,b)=> (b.pri||0)-(a.pri||0) || (a.order||0)-(b.order||0));
+  const sec = el("div",{class:"wk-sec"});
+  sec.append(el("div",{class:"wk-dh"},
+    el("span",{class:"d", text:"날짜 없음"}),
+    el("span",{class:"sp"}),
+    el("span",{class:"n", text:String(none.length)})));
+  if(none.length) for(const t of none) sec.append(wkItem(t));
+  else sec.append(el("div",{class:"wk-empty", text:"여기로 끌면 날짜가 지워집니다"}));
+  dropZone(sec, "");
+  weekBox.append(sec);
+}
+
+$("#wk-prev").onclick = ()=>{ weekOff--; renderWeek(); };
+$("#wk-next").onclick = ()=>{ weekOff++; renderWeek(); };
+$("#wk-now").onclick  = ()=>{ weekOff=0; renderWeek(); };
+
+/* 창이 넓으면 날짜 판을 연다 */
+function applyWide(){
+  const w = document.documentElement.clientWidth;
+  const on = ui.week !== false && !collapsed && w >= 660;
+  const was = document.body.classList.contains("wide");
+  document.body.classList.toggle("wide", on);
+  document.body.classList.toggle("wide2", on && w >= 1040);
+  if(on && !was) renderWeek();
+}
+addEventListener("resize", ()=>{ applyWide(); if(document.body.classList.contains("wide")) renderWeek(); });
 
 function flash(id){
   flashId = id; render();
@@ -1118,6 +1329,11 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
   const acts = el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:6px"});
   acts0.append(el("button",{class:"copy", text:(ui.dense?"보통 간격으로":"촘촘하게 (같은 내용, 더 작게)"), onclick:(e)=>{ ui.dense=!ui.dense; saveUi(); applyDense(); e.currentTarget.textContent = ui.dense?"보통 간격으로":"촘촘하게 (같은 내용, 더 작게)"; }}));
   acts0.append(el("button",{class:"copy", text:(ui.focus?"전체 보기":"오늘 할 것만 보기"), onclick:(e)=>{ ui.focus=!ui.focus; saveUi(); render(); e.currentTarget.textContent = ui.focus?"전체 보기":"오늘 할 것만 보기"; }}));
+  acts0.append(el("button",{class:"copy", text:(ui.week===false?"오른쪽 날짜 판 — 꺼짐":"오른쪽 날짜 판 — 켜짐"), onclick:(e)=>{
+    ui.week = ui.week===false; saveUi(); applyWide(); render();
+    e.currentTarget.textContent = ui.week===false?"오른쪽 날짜 판 — 꺼짐":"오른쪽 날짜 판 — 켜짐";
+    showToast(ui.week===false ? "날짜 판을 접었습니다" : "창을 넓히면 오른쪽에 날짜 판이 열립니다");
+  }}));
   const inApp = !!(desktop && desktop.window);
   if(inApp){
     const put = async(w,h)=>{ const o={anchor: ui.corner||"top_right", margin:20}; if(w){o.width=w;o.height=h;}
@@ -1128,6 +1344,7 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
     acts.append(el("button",{class:"copy", text:"작게 (320×520)", onclick:()=>put(320,520)}));
     acts.append(el("button",{class:"copy", text:"보통 (360×620)", onclick:()=>put(360,620)}));
     acts.append(el("button",{class:"copy", text:"가늘고 길게 (290×720)", onclick:()=>put(290,720)}));
+    acts.append(el("button",{class:"copy", text:"넓게 — 날짜 판까지 (760×620)", onclick:()=>put(760,620).then(()=>{ applyWide(); renderWeek(); })}));
     const corners = [["top_right","오른쪽 위"],["top_left","왼쪽 위"],["bottom_right","오른쪽 아래"],["bottom_left","왼쪽 아래"]];
     acts.append(el("div",{class:"lanepick"}, corners.map(([k,label])=>el("button",{type:"button", text:label, style:"--c:var(--accent)",
       "aria-pressed": (ui.corner||"top_right")===k ? "true":"false",
@@ -1252,6 +1469,7 @@ function pinFor(c){ return (c==="top_left"||c==="bottom_left"||c==="bottom_right
 async function setCollapsed(on){
   collapsed = !!on;
   document.body.classList.toggle("collapsed", collapsed);
+  applyWide();
   $("#btn-hide").setAttribute("aria-pressed", collapsed?"true":"false");
   $("#btn-hide").title = collapsed ? "펼치기" : "접기 (제목줄만 남깁니다)";
   $("#hidepath").setAttribute("d", collapsed ? "M3 8h10M8 3v10" : "M3 8h10");
@@ -1635,7 +1853,7 @@ setInterval(checkDay, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkDay(); });
 
 /* ───────── 켜기 ───────── */
-paintChips(); applyDense(); applyOpacity(); setFieldIcon("idle"); render();
+paintChips(); applyDense(); applyOpacity(); setFieldIcon("idle"); applyWide(); render();
 setStatus("저장소 연결 중", "");
 bootDb();
 bootDesktop();

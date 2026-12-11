@@ -658,6 +658,22 @@ body.phone .brief .brow.flat .bt{margin-left:34px}
 body.dense .gauge{height:5px;margin:4px 0 1px}
 
 .steps{margin:5px 0 2px;padding-left:2px;border-left:1px solid var(--line)}
+/* 세부 안의 세부. 층마다 왼쪽으로 물러나고 선이 한 번 더 그어진다.
+   360px 창이라 들여쓰기는 13px 까지만 준다 — 3층이면 39px, 글자가 들어갈 만큼은 남는다. */
+.snode{min-width:0}
+.steps .steps{margin:1px 0 3px 13px;padding-left:5px;border-left:1px solid var(--line)}
+.steps .steps .sadd{font-size:11px;opacity:.75}
+.step.hasKids .sthead .st{font-weight:500}
+/* 안쪽 진행도 — 접지 않고 늘 보여 준다. 접으면 안 끝난 것이 숨는다. */
+.step .sct{flex:0 0 auto;align-self:flex-start;font-family:var(--font-mono);font-size:9.5px;
+  color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 3px;margin-left:5px;
+  font-variant-numeric:tabular-nums}
+.step .splus{flex:0 0 auto;opacity:0;font-size:12px;line-height:1;color:var(--muted);
+  padding:1px 4px;border-radius:4px;border:1px solid var(--line);cursor:pointer;
+  transition:opacity .12s;position:relative}
+.step .splus::after{content:"";position:absolute;inset:-5px}
+.step:hover .splus{opacity:.7}
+.step .splus:hover{opacity:1;color:var(--accent2);border-color:var(--accent2)}
 .step{display:flex;align-items:flex-start;gap:6px;padding:2px 4px 2px 7px;border-radius:5px}
 .step:hover{background:var(--surface-2)}
 .step:hover .sx{opacity:.7}
@@ -674,6 +690,8 @@ body.dense .gauge{height:5px;margin:4px 0 1px}
 .step .sbox.wait svg{display:none}
 .step.waiting .st{color:var(--ink)}
 .step .stwrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.step .sthead{display:flex;align-items:baseline;gap:5px;min-width:0}
+.step .sthead .sct{margin-left:0}
 .step .st{cursor:text}
 .step .st:hover{color:var(--accent)}
 .res{display:flex;align-items:baseline;gap:5px;font-size:11px;line-height:1.3;cursor:text}
@@ -869,6 +887,10 @@ body.phone .tag{font-size:11.5px;padding:1px 6px}
 body.phone .edit{font-size:16px;padding:5px 8px}
 
 body.phone .steps{margin:8px 0 4px;padding-left:4px}
+body.phone .steps .steps{margin:2px 0 5px 15px;padding-left:7px}
+body.phone .step .splus{opacity:.65;font-size:15px;padding:3px 8px;border-radius:6px}
+body.phone .step .splus::after{inset:-11px}                            /* 45px */
+body.phone .step .sct{font-size:11px;padding:1px 5px}
 body.phone .step{padding:7px 4px 7px 9px;gap:10px}
 body.phone .step .st{font-size:14.5px}
 body.phone .step .sbox{width:19px;height:19px;margin-top:2px;border-radius:5px}
@@ -1050,7 +1072,7 @@ body.phone .wk-dh .d{font-size:13px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v35</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v36</button>
   </footer>
 </div>
 
@@ -1531,7 +1553,10 @@ function exportCsv(){
       t.doneAt ? String(t.doneAt).slice(0,10) : "", t.res || "", t.until || "",
       t.wait ? "O" : "", t.who || "", t.amt || "", t.ping || "",
       t.target ? (t.count||0) : "", t.target || "", t.unit || "", t.note || "",
-      (t.steps||[]).map(x=>(x.done?"[v] ":"[ ] ") + x.t + (x.res ? ` — ${x.res}${x.until?" ("+x.until+")":""}` : "")).join(" / "),
+      (()=>{ const out=[];
+        walkSteps(t.steps,(st,p)=>out.push("  ".repeat(p.length-1) + (st.done?"[v] ":"[ ] ") + st.t
+          + (st.res ? ` — ${st.res}${st.until?" ("+st.until+")":""}` : "")));
+        return out.join(" / "); })(),
       t.private ? "O" : "",
     ].map(csvCell).join(","));
   }
@@ -1612,7 +1637,7 @@ const squash = (x)=> String(x||"").toLowerCase().replace(/\s+/g,"");
 function hayOf(t){
   if(t.__hay && t.__hayAt === t.updatedAt) return t.__hay;
   const bits = [t.title, t.note, t.res, t.who, t.amt];
-  for(const st of (t.steps||[])) bits.push(st.t, st.res, st.who);
+  walkSteps(t.steps, (st)=>bits.push(st.t, st.res, st.who));
   for(const g of (t.log||[])) bits.push(g && g.t);
   const raw = squash(bits.filter(Boolean).join(" "));
   const hay = {raw, cho: choOf(raw)};
@@ -1667,27 +1692,87 @@ function closeFind(){
 const CHECKY = /확인|점검|체크|여쭤|여쭈|물어보|물어봐|물어|알아보|알아봐|문의|확정|조회|검토|확답|파악|여부/;
 const isChecky = (t)=> CHECKY.test(String((t && t.title) || ""));
 
-function waitOne(t, i){
-  if(i < 0){
+/* ───────── 세부의 세부 ─────────
+   "포트원 결제" 안에 또 할 것이 있다. 그래서 세부는 `st.steps` 로 자기 안에
+   세부를 또 가진다. 자리를 가리킬 때는 번호 하나가 아니라 **길**을 쓴다 —
+   `[]` 는 일 자체, `[0]` 은 첫 세부, `[0,1]` 은 그 안의 둘째.
+
+   폭이 360px 인 창이라 3층까지만 받는다. 더 깊어지면 글자가 들어갈 자리가
+   없다. 그 아래가 더 필요한 일이면 그건 사실 별개의 일이다. */
+const MAX_STEP_DEPTH = 3;
+function stepAt(t, path){
+  let n = t;
+  for(const i of (path||[])){ n = ((n && n.steps) || [])[i]; if(!n) return null; }
+  return n;
+}
+/* 부모의 done 은 **자식이 정한다.** 저장까지 해 둔다 — CSV·찾기·예전 코드가
+   st.done 을 그대로 읽기 때문이다. 손 안 댄 가지는 그대로 돌려준다. */
+function syncSteps(list){
+  if(!list || !list.length) return list || [];
+  let moved = false;
+  const out = list.map(st=>{
+    const k = st.steps;
+    if(!k || !k.length) return st;
+    const kids = syncSteps(k);
+    const done = kids.every(x=>!!x.done);
+    if(kids === k && !!st.done === done) return st;
+    moved = true;
+    return Object.assign(thaw(st), {steps: kids, done});
+  });
+  return moved ? out : list;
+}
+/* 길 끝의 세부를 fn 이 돌려주는 것으로 갈아 끼운다. null 이면 뺀다.
+   지나온 층은 전부 새 객체가 된다 — 얼린 문서가 들어와도 안전하다. */
+function stepPatch(t, path, fn){
+  if(!path || !path.length) return false;
+  let hit = false;
+  const walk = (kids, p)=>{
+    const [i, ...rest] = p;
+    const cur = (kids||[])[i];
+    if(!cur) return kids || [];
+    if(!rest.length){
+      hit = true;
+      const got = fn(cur);
+      return got ? kids.map((x,j)=> j===i ? got : x) : kids.filter((_,j)=>j!==i);
+    }
+    const nx = thaw(cur); nx.steps = walk(cur.steps || [], rest);
+    return kids.map((x,j)=> j===i ? nx : x);
+  };
+  t.steps = syncSteps(walk(t.steps || [], path));
+  return hit;
+}
+/* 모든 층을 훑는다. fn(세부, 길, 윗줄이름) */
+function walkSteps(list, fn, path, under){
+  (list||[]).forEach((st,i)=>{
+    const p = [...(path||[]), i];
+    fn(st, p, under||"");
+    if(st.steps && st.steps.length) walkSteps(st.steps, fn, p, st.t);
+  });
+}
+const stepKids = (t, path)=> ((path && path.length ? stepAt(t, path) : t) || {}).steps || [];
+
+function waitOne(t, path, under){
+  if(!path || !path.length){
     /* 일 자체가 기다리는 중이거나, 결과를 적어 두고 **확정될 날**을 달아 둔 것.
        세부에서 하던 것과 같다 — 결과가 확정되는 날 최종완료다. */
     if(!(t.wait || (t.res && t.until)) || isDone(t)) return null;
-    return {t, i:-1, o:t, label:t.title, under:"", until:t.until || t.due || "",
+    return {t, p:[], o:t, label:t.title, under:"", until:t.until || t.due || "",
             who:t.who||"", amt:t.amt||"", kind:t.wkind||"",
             ping:t.ping||0, pingAt:t.pingAt||""};
   }
-  const st = (t.steps||[])[i];
+  const st = stepAt(t, path);
   if(!st || st.done || !st.until) return null;
-  return {t, i, o:st, label:st.t, under:t.title, until:st.until,
+  return {t, p:path, o:st, label:st.t, under: under || t.title, until:st.until,
           who:st.who||t.who||"", amt:st.amt||"", kind:st.wkind||"",
           ping:st.ping||0, pingAt:st.pingAt||""};
 }
+const waitSelf = (t)=> waitOne(t, []);
 function waitList(){
   const out = [];
   for(const t of tasks.values()){
     if(isDone(t)) continue;
-    const a = waitOne(t, -1); if(a) out.push(a);
-    (t.steps||[]).forEach((_,i)=>{ const b = waitOne(t, i); if(b) out.push(b); });
+    const a = waitSelf(t); if(a) out.push(a);
+    walkSteps(t.steps, (st, p, under)=>{ const b = waitOne(t, p, under); if(b) out.push(b); }, [], t.title);
   }
   out.sort((a,b)=>{
     const x = a.until || "9999-99-99", y = b.until || "9999-99-99";
@@ -1703,9 +1788,9 @@ const waitHot  = (it)=> it.until ? dayDiff(it.until, todayStr()) <= 0 : false;
 function waitPatch(it, fields){
   const t = live(it.t);
   const before = thaw(t);
-  if(it.i < 0){ Object.assign(t, fields); }
+  if(!it.p.length){ Object.assign(t, fields); }
   else {
-    t.steps = (t.steps||[]).map((x,j)=> j===it.i ? Object.assign(thaw(x)||{}, fields) : x);
+    stepPatch(t, it.p, (st)=> Object.assign(thaw(st)||{}, fields));
     syncStepDates(t);
   }
   save(t);
@@ -1715,8 +1800,8 @@ function waitPatch(it, fields){
 function markChased(it, pushDays){
   const n = (it.ping||0) + 1;
   const next = nextLook(it, pushDays);
-  const before = waitPatch(it, {ping:n, pingAt: todayStr(), until: it.i<0 ? undefined : next,
-                                due: it.i<0 ? next : undefined});
+  const before = waitPatch(it, {ping:n, pingAt: todayStr(), until: it.p.length ? next : undefined,
+                                due: it.p.length ? undefined : next});
   pushUndo(before, `${n}차 독촉: ${it.label}`);
   showToast(`${n}차 독촉으로 적었습니다 — ${shortDate(next)}에 다시 올라옵니다`);
 }
@@ -1735,12 +1820,12 @@ function pushWait(it, days){
 }
 /* 받았다. 기다리던 것이 들어왔으니 끝낸다. */
 function markGot(it, self){
-  if(it.i < 0){
+  if(!it.p.length){
     const t = live(it.t); const before = thaw(t);
     t.done = true; t.wait = undefined; save(t);
     pushUndo(before, "받음: "+it.label);
   } else {
-    toggleStep(live(it.t), it.i);
+    toggleStep(live(it.t), it.p);
   }
   showToast(self ? "확인한 것으로 적었습니다 — 결과는 그대로 남습니다" : "받은 것으로 적었습니다");
 }
@@ -1827,7 +1912,11 @@ function chaseDrafts(it, kind){
   return {arr, short};
 }
 
-const waitingSteps = (t)=> (t.steps||[]).filter(x=>!x.done && x.until);
+const waitingSteps = (t)=>{
+  const out = [];
+  walkSteps(t.steps, (st)=>{ if(!st.done && st.until) out.push(st); });
+  return out;
+};
 function lastUntil(t){
   const u = waitingSteps(t).map(x=>x.until).sort();
   return u.length ? u[u.length-1] : null;
@@ -1837,19 +1926,20 @@ function syncStepDates(t){
   if(u && (!t.due || t.due < u)){ t.due = u; return u; }
   return null;
 }
-function setStepResult(t0, i, raw){
+function setStepResult(t0, path, raw){
   const t = live(t0);
-  if(!(t.steps && t.steps[i])) return;
+  const cur = stepAt(t, path);
+  if(!cur) return;
   const before = JSON.parse(JSON.stringify(t));
   const v = String(raw||"").trim();
   let st;
-  if(!v){ st = {...t.steps[i]}; delete st.res; delete st.until; }
+  if(!v){ st = thaw(cur); delete st.res; delete st.until; }
   else {
-    const p = parseInput(v, t.lane);
-    st = {...t.steps[i], res: (p.title || v).trim()};
-    if(p.due) st.until = p.due; else delete st.until;
+    const q = parseInput(v, t.lane);
+    st = Object.assign(thaw(cur), {res: (q.title || v).trim()});
+    if(q.due) st.until = q.due; else delete st.until;
   }
-  t.steps = t.steps.map((x,j)=> j===i ? st : x);
+  stepPatch(t, path, ()=> st);
   const moved = syncStepDates(t);
   lastTouched = t.id;
   openSteps.add(t.id); saveOpenSteps();
@@ -1858,30 +1948,46 @@ function setStepResult(t0, i, raw){
     moved ? `${st.res} — ${shortDate(moved)}로 미룸` : `결과: ${st.res}`);
 }
 
-function toggleStep(t0, i){
+/* 안에 또 세부가 있으면 **아래로 전부** 따라간다. 부모만 체크해 놓고 자식이
+   안 끝난 채로 남아 있으면 그 부모는 다음에 열었을 때 다시 안 끝난 것이 된다
+   (syncSteps 가 자식을 보고 다시 정하기 때문에). 그러면 체크가 튕기는 꼴이다. */
+function setDeep(st, on){
+  const k = st.steps || [];
+  const nx = Object.assign(thaw(st), {done:on});
+  if(k.length) nx.steps = k.map(x=>setDeep(x, on));
+  return nx;
+}
+function toggleStep(t0, path){
   const t = live(t0);
-  dbg(`toggleStep(${i}) steps=${(t.steps||[]).length}`);
-  if(!(t.steps && t.steps[i])) return;
+  const p = Array.isArray(path) ? path : [path];
+  const cur = stepAt(t, p);
+  dbg(`toggleStep(${p.join(".")}) steps=${(t.steps||[]).length}`);
+  if(!cur) return;
   try{
     const before = JSON.parse(JSON.stringify(t));
-    // 자리에서 고치지 않고 새것으로 갈아 끼운다. 얼어 있어도 안전하다.
-    t.steps = t.steps.map((x,j)=> j===i ? {...x, done: !x.done} : x);
-    dbg(`  뒤집음 → ${t.steps[i].done}`);
+    const on = !cur.done;
+    stepPatch(t, p, (st)=> setDeep(st, on));
+    dbg(`  뒤집음 → ${on}`);
     syncStepDates(t); syncDone(t);
     lastTouched = t.id;
     save(t);
-    pushUndo(before, (t.steps[i].done ? "" : "되살림 — ") + t.steps[i].t);
+    pushUndo(before, (on ? "" : "되살림 — ") + cur.t);
     dbg("  끝");
   }catch(e){ noteCrash("toggleStep", e); }
 }
-function addSteps(t, items){
+function addSteps(t, items, path){
+  const at = path || [];
   const list = items.map(x=>String(x).trim()).filter(Boolean).slice(0,40);
   if(!list.length) return 0;
+  const parent = at.length ? stepAt(t, at) : t;
+  if(!parent) return 0;
   const before = JSON.parse(JSON.stringify(t));
-  const have = new Set((t.steps||[]).map(x=>normTitle(x.t)));
+  const have = new Set((parent.steps||[]).map(x=>normTitle(x.t)));
   const add = list.filter(x=>!have.has(normTitle(x)));
-  if(!add.length){ showToast(`${t.title} — 이미 들어 있습니다`); return 0; }
-  t.steps = [...(t.steps||[]), ...add.map(x=>({t:x, done:false}))];
+  if(!add.length){ showToast(`${at.length ? parent.t : t.title} — 이미 들어 있습니다`); return 0; }
+  const kids = [...(parent.steps||[]), ...add.map(x=>({t:x, done:false}))];
+  if(at.length){ stepPatch(t, at, (st)=> Object.assign(thaw(st), {steps:kids})); openKids.delete(kidKey(t, at)); }
+  else t.steps = syncSteps(kids);
   if(t.done) syncDone(t);                 // 끝난 일에 할 것이 생기면 다시 열린다
   lastTouched = t.id;
   openSteps.add(t.id);
@@ -1945,6 +2051,15 @@ function undo(){
 const lanesBox = $("#lanes");
 let flashId = null;
 const openSteps = new Set(LS.get("ttw.opensteps.v1",[]));
+/* 아직 안이 빈 세부에 "＋" 를 눌러 입력칸만 열어 둔 자리. 창을 닫으면 잊는다 */
+const openKids = new Set();
+const kidKey = (t, path)=> t.id + ":" + (path||[]).join(".");
+/* 한 세부 안의 진행도 — 바로 아래 자식만 센다. 손자까지 세면 "2/7" 처럼
+   화면에 보이는 줄 수와 안 맞아 오히려 헷갈린다. */
+function stepCount(st){
+  const k = st.steps || [];
+  return [k.filter(x=>!!x.done).length, k.length];
+}
 const saveOpenSteps = ()=> LS.set("ttw.opensteps.v1",[...openSteps]);
 
 function sortedOf(laneId){
@@ -1956,7 +2071,7 @@ function sortedOf(laneId){
 function todayLeft(){
   let n = 0;
   for(const t of tasks.values()){
-    if(waitOne(t,-1)) continue;
+    if(waitSelf(t)) continue;
     if(t.lane==="routine" && isToday(t) && !isRoutineDoneToday(t)) n++;
     else if(t.lane==="must" && !t.done && (!t.due || dayDiff(t.due,todayStr())<=0)) n++;
   }
@@ -1965,7 +2080,7 @@ function todayLeft(){
 function todayTotal(){
   let n = 0;
   for(const t of tasks.values()){
-    if(waitOne(t,-1)) continue;
+    if(waitSelf(t)) continue;
     if(t.lane==="routine" && isToday(t)) n++;
     else if(t.lane==="must" && (!t.due || dayDiff(t.due,todayStr())<=0)) n++;
   }
@@ -2141,7 +2256,7 @@ function gaugeOf(t, pr){
       title: isStep ? t.steps[i].t : (note || `${i+1}${pr.unit||""}까지`),
       "aria-label": isStep ? t.steps[i].t : `${i+1}/${pr.total}`,
       "aria-pressed": on ? "true" : "false"}), ()=>{
-        if(isStep){ toggleStep(t, i); return; }
+        if(isStep){ toggleStep(t, [i]); return; }
         const want = (t.count||0) === i+1 ? i : i+1;    // 같은 칸을 또 누르면 하나 뒤로
         bump(t, want - (t.count||0));
       }));
@@ -2174,52 +2289,87 @@ function progressPill(t, pr){
   return box;
 }
 function stepList(t){
+  return stepBox(t, t.steps || [], []);
+}
+/* 한 층. 길이 깊어질수록 왼쪽으로 들여쓴다. */
+function stepBox(t, list, path){
   const box = el("div",{class:"steps"});
-  (t.steps||[]).forEach((st,i)=>{
-    const waiting = !st.done && !!st.res;
-    const wrap = el("div",{class:"stwrap"});
-    wrap.append(el("span",{class:"st", text:st.t, title:"두 번 누르면 이름 고치기",
-      ondblclick:(e)=>{ e.stopPropagation(); editStepName(t, i, wrap); }}));
-    if(st.res){
-      const late = st.until && dayDiff(st.until, todayStr()) <= 0;
-      const line = el("div",{class:"res", title:"눌러서 고치기",
-        onclick:(e)=>{ e.stopPropagation(); editResult(t, i, wrap); }});
-      if(st.until) line.append(el("span",{class:"rd"+(late&&!st.done?" now":""), text:shortDate(st.until)}));
-      line.append(el("span",{class:"rt", text:st.res}));
-      wrap.append(line);
-    }
-    box.append(el("div",{class:"step"+(st.done?" done":"")+(waiting?" waiting":"")},
-      tap(el("button",{type:"button", class:"sbox"+(waiting?" wait":""), "aria-pressed":st.done?"true":"false",
-        "aria-label":st.done?"되살리기":(waiting?"결과 나옴 — 끝내기":"끝내기"),
-        title: waiting ? (st.until ? dueLabel(st.until)+" 기다리는 중 — 눌러서 끝내기" : "결과 적어 둠 — 눌러서 끝내기") : (st.done?"되살리기":"끝내기"),
-        html:ICON.check}), ()=>toggleStep(t,i)),
-      wrap,
-      el("button",{type:"button", class:"sres"+(st.res?" has":""), "aria-label":"확인한 결과",
-        title: st.res ? "결과 고치기" : "확인한 결과 적기", text:"결과",
-        onclick:(e)=>{ e.stopPropagation(); editResult(t, i, wrap); }}),
-      el("button",{type:"button", class:"sx", "aria-label":"이 세부 빼기", text:"✕", onclick:()=>{
-        const before = JSON.parse(JSON.stringify(t));
-        t.steps = t.steps.filter((_,j)=>j!==i);
-        syncStepDates(t); syncDone(t); save(t); pushUndo(before, "세부 뺌: "+st.t);
-      }})));
-  });
-  const add = el("input",{class:"sadd", type:"text", placeholder:"세부 더하기 — 쉼표로 여러 개, Enter",
-    "data-focus":"sadd:"+t.id});
+  list.forEach((st,i)=> box.append(stepNode(t, st, [...path, i])));
+  box.append(stepAdder(t, path));
+  return box;
+}
+function stepNode(t, st, path){
+  const kids = st.steps || [];
+  const waiting = !st.done && !!st.res;
+  const deep = kids.length ? stepCount(st) : null;      /* 안쪽 진행도 */
+  const wrap = el("div",{class:"stwrap"});
+  /* 이름과 안쪽 숫자는 **한 줄**에 선다. stwrap 이 세로라서 한 겹 더 둔다 */
+  const head = el("div",{class:"sthead"});
+  head.append(el("span",{class:"st", text:st.t, title:"두 번 누르면 이름 고치기",
+    ondblclick:(e)=>{ e.stopPropagation(); editStepName(t, path, wrap); }}));
+  if(deep) head.append(el("span",{class:"sct", text:`${deep[0]}/${deep[1]}`}));
+  wrap.append(head);
+  if(st.res){
+    const late = st.until && dayDiff(st.until, todayStr()) <= 0;
+    const line = el("div",{class:"res", title:"눌러서 고치기",
+      onclick:(e)=>{ e.stopPropagation(); editResult(t, path, wrap); }});
+    if(st.until) line.append(el("span",{class:"rd"+(late&&!st.done?" now":""), text:shortDate(st.until)}));
+    line.append(el("span",{class:"rt", text:st.res}));
+    wrap.append(line);
+  }
+  const row = el("div",{class:"step"+(st.done?" done":"")+(waiting?" waiting":"")+(kids.length?" hasKids":"")},
+    tap(el("button",{type:"button", class:"sbox"+(waiting?" wait":""), "aria-pressed":st.done?"true":"false",
+      "aria-label":st.done?"되살리기":(waiting?"결과 나옴 — 끝내기":"끝내기"),
+      title: waiting ? (st.until ? dueLabel(st.until)+" 기다리는 중 — 눌러서 끝내기" : "결과 적어 둠 — 눌러서 끝내기")
+           : kids.length ? (st.done?"안쪽까지 되살리기":"안쪽까지 한번에 끝내기") : (st.done?"되살리기":"끝내기"),
+      html:ICON.check}), ()=>toggleStep(t, path)),
+    wrap);
+  /* 이 세부 안에 또 세부를 넣는 입구. 3층까지만 준다. */
+  if(path.length < MAX_STEP_DEPTH && !kids.length)
+    row.append(el("button",{type:"button", class:"splus", "aria-label":"이 안에 세부 넣기",
+      title:"이 안에 또 세부 넣기", text:"＋", onclick:(e)=>{
+        e.stopPropagation();
+        openKids.add(kidKey(t, path));
+        refocus = "sadd:"+t.id+":"+path.join(".");
+        render(true);
+      }}));
+  row.append(el("button",{type:"button", class:"sres"+(st.res?" has":""), "aria-label":"확인한 결과",
+    title: st.res ? "결과 고치기" : "확인한 결과 적기", text:"결과",
+    onclick:(e)=>{ e.stopPropagation(); editResult(t, path, wrap); }}));
+  row.append(el("button",{type:"button", class:"sx", "aria-label":"이 세부 빼기", text:"✕", onclick:()=>{
+    const before = JSON.parse(JSON.stringify(t));
+    stepPatch(t, path, ()=>null);
+    syncStepDates(t); syncDone(t); save(t);
+    pushUndo(before, (kids.length ? `세부 뺌(안쪽 ${deep[1]}개까지): ` : "세부 뺌: ") + st.t);
+  }}));
+  const node = el("div",{class:"snode"});
+  node.append(row);
+  if(kids.length || openKids.has(kidKey(t, path))) node.append(stepBox(t, kids, path));
+  return node;
+}
+function stepAdder(t, path){
+  const key = "sadd:"+t.id+":"+path.join(".");
+  const add = el("input",{class:"sadd", type:"text", "data-focus":key,
+    placeholder: path.length ? "안에 넣을 것 — 쉼표로 여러 개, Enter"
+                             : "세부 더하기 — 쉼표로 여러 개, Enter"});
   add.addEventListener("keydown",(e)=>{
     e.stopPropagation();                      // 전역 단축키가 글자를 가로채지 않게
-    if(e.key==="Escape"){ add.value=""; add.blur(); return; }
+    if(e.key==="Escape"){
+      add.value=""; add.blur();
+      if(path.length && !stepKids(t, path).length){ openKids.delete(kidKey(t, path)); render(true); }
+      return;
+    }
     if(e.key==="Enter" && !e.isComposing){
       e.preventDefault();
       const v = add.value.trim();
       if(!v) return;
       add.value = "";
-      refocus = "sadd:"+t.id;                 // 넣고 나서도 여기 그대로 있는다
-      addSteps(t, v.split(/[,·、]|\s+그리고\s+|\s+하고\s+/));
+      refocus = key;                          // 넣고 나서도 여기 그대로 있는다
+      addSteps(t, v.split(/[,·、]|\s+그리고\s+|\s+하고\s+/), path);
       render(true);
     }
   });
-  box.append(add);
-  return box;
+  return add;
 }
 
 /* ───────── 기다리는 중 칸 ─────────
@@ -2277,7 +2427,7 @@ function waitRow(it){
   /* 둘은 성격이 다르다. 남이 주기로 한 것은 **받아내야** 하고,
      내가 확인해 둔 결과는 그냥 **확정되기를** 기다릴 뿐이다.
      상대가 없는데 "독촉" 단추를 내밀면 누구를 조르라는 말인지 알 수 없다. */
-  const self = it.i < 0 && !it.who && !it.t.wait && !!it.t.res;
+  const self = !it.p.length && !it.who && !it.t.wait && !!it.t.res;
   const acts = el("div",{class:"wacts"});
   acts.append(el("button",{type:"button", class:"wgot",
     title: self ? "확인됐습니다 — 끝냅니다" : "기다리던 것이 들어왔습니다",
@@ -2301,9 +2451,9 @@ function waitRow(it){
    사람들은 뭐라고 쓸지 몰라서 미룬다. 그래서 바로 복사할 말을 만들어 준다. */
 let chaseKind = "";
 function openChase(it0){
-  const key = "chase:"+it0.t.id+":"+it0.i;
+  const key = "chase:"+it0.t.id+":"+it0.p.join(".");
   openSheet(key,(sh)=>{
-    const it = waitOne(live(it0.t), it0.i) || it0;
+    const it = waitOne(live(it0.t), it0.p, it0.under) || it0;
     chaseKind = chaseKind && sheetKind===key ? chaseKind : guessKind(it);
     const d = lateDays(it);
     sh.append(el("h3",{text:"받아내기"}));
@@ -2370,7 +2520,7 @@ function openChase(it0){
     foot.append(el("button",{type:"button", class:"cgot", text:"받았음",
       onclick:()=>{ markGot(it); closeSheet(); }}));
     foot.append(el("button",{type:"button", class:"cstop", text:"기다림 해제",
-      onclick:()=>{ if(it.i<0) waitPatch(it,{wait:undefined}); else waitPatch(it,{until:undefined});
+      onclick:()=>{ if(!it.p.length) waitPatch(it,{wait:undefined}); else waitPatch(it,{until:undefined});
                     showToast("기다리는 목록에서 뺐습니다"); closeSheet(); }}));
     sh.append(foot);
   });
@@ -2498,7 +2648,7 @@ function render(force){
   for(const lane of LANES){
     /* 일 자체가 기다리는 중이면 맨 위 '기다리는 중' 칸에만 둔다.
        같은 줄을 두 군데 보여 줄 까닭이 없고, 그건 내가 할 일도 아니다. */
-    let all = sortedOf(lane.id).filter(inFocus).filter(t=>!waitOne(t,-1));
+    let all = sortedOf(lane.id).filter(inFocus).filter(t=>!waitSelf(t));
     if(findQ.trim()) all = all.filter(findHit);        /* 찾을 때는 보관한 것도 나온다 */
     else all = all.filter(t=>!t.archived);
     if(findQ.trim() && !all.length) continue;
@@ -2769,9 +2919,9 @@ function inlineEdit(node, t){
   input.addEventListener("blur",()=>commit(true));
 }
 
-function editStepName(t0, i, wrap){
+function editStepName(t0, path, wrap){
   const t = live(t0);
-  const st = (t.steps||[])[i];
+  const st = stepAt(t, path);
   if(!st) return;
   const inp = el("input",{class:"resedit", type:"text", value:st.t, "aria-label":"세부 이름"});
   wrap.innerHTML = ""; wrap.append(inp);
@@ -2782,7 +2932,7 @@ function editStepName(t0, i, wrap){
     const v = inp.value.trim();
     if(!ok || !v || v===st.t){ render(true); return; }
     const before = JSON.parse(JSON.stringify(t));
-    t.steps = t.steps.map((x,j)=> j===i ? {...x, t:v} : x);
+    stepPatch(t, path, (x)=> Object.assign(thaw(x), {t:v}));
     lastTouched = t.id;
     save(t); render(true);
     pushUndo(before, "세부 이름: "+v);
@@ -2845,8 +2995,8 @@ function openResSheet(t0, justDone){
   });
 }
 
-function editResult(t, i, wrap){
-  const st = (t.steps||[])[i];
+function editResult(t, path, wrap){
+  const st = stepAt(t, path);
   if(!st) return;
   const now = [st.until ? shortDate(st.until) : "", st.res || ""].filter(Boolean).join(" ");
   const inp = el("input",{class:"resedit", type:"text", value:now,
@@ -2856,7 +3006,7 @@ function editResult(t, i, wrap){
   let shut = false;
   const commit = (ok)=>{
     if(shut) return; shut = true;
-    if(ok) setStepResult(t, i, inp.value); else render(true);
+    if(ok) setStepResult(t, path, inp.value); else render(true);
   };
   inp.addEventListener("keydown",(e)=>{
     e.stopPropagation();
@@ -2900,7 +3050,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v35 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v36 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -2929,7 +3079,7 @@ function setDbg(on){
       if(!t){ dbg("시험: 안 끝난 세부가 없습니다"); return; }
       const i = t.steps.findIndex(y=>!y.done);
       dbg(`시험: "${t.steps[i].t.slice(0,16)}" 를 코드로 누름`);
-      toggleStep(t, i);
+      toggleStep(t, [i]);
       setTimeout(()=>dbg(`시험 결과: done=${(live(t).steps[i]||{}).done}`), 120);
     }}));
   row.append(el("button",{type:"button", text:"지우기",
@@ -3050,7 +3200,10 @@ function openRowSheet(t){
         onclick:()=>{ sheetKind = null; openResSheet(t); }})), wRow);
 
     // 세부목록 — 저장을 눌러야 반영된다
-    let draft = (t.steps||[]).map(x=>({t:x.t, done:!!x.done}));
+    /* ‼ 예전에는 {t, done} 만 베껴 갔다. 그래서 이 판에서 저장을 누르면
+       세부에 적어 둔 **확인한 결과·확정되는 날·사람이 전부 날아갔다.**
+       이제 통째로 녹여서 들고 간다 — 안에 든 세부의 세부까지. */
+    let draft = (t.steps||[]).map(x=>thaw(x));
     const sbox = el("div",{class:"steps"});
     const paintSteps = ()=>{
       sbox.innerHTML = "";
@@ -3058,8 +3211,9 @@ function openRowSheet(t){
         sbox.append(el("div",{class:"step"+(st.done?" done":"")},
           el("button",{type:"button", class:"sbox", html:ICON.check, "aria-pressed":st.done?"true":"false",
             "aria-label":st.done?"되살리기":"끝내기",
-            onclick:()=>{ draft[i] = {...draft[i], done: !draft[i].done}; paintSteps(); }}),
+            onclick:()=>{ draft[i] = setDeep(draft[i], !draft[i].done); paintSteps(); }}),
           el("span",{class:"st", text:st.t}),
+          (st.steps && st.steps.length) ? el("span",{class:"sct", text:`${st.steps.filter(x=>x.done).length}/${st.steps.length}`}) : el("span",{}),
           el("button",{type:"button", class:"sx", text:"✕", "aria-label":"빼기",
             onclick:()=>{ draft.splice(i,1); paintSteps(); }})));
       });
@@ -3077,6 +3231,8 @@ function openRowSheet(t){
     };
     paintSteps();
     s.append(el("div",{class:"sublbl", text:"세부목록"}), sbox);
+    if(draft.some(x=>x.steps && x.steps.length))
+      s.append(el("div",{class:"help", text:"안에 또 세부가 든 줄은 숫자로만 보여 줍니다. 안쪽은 목록에서 직접 고치세요 — 여기서 ✕ 로 빼면 안에 든 것까지 같이 빠집니다."}));
 
     s.append(el("div",{class:"acts"},
       el("button",{class:"pri", text:"저장", onclick:()=>{
@@ -3095,7 +3251,7 @@ function openRowSheet(t){
         t.target = Math.max(0, Math.min(999, parseInt(cntv.value,10) || 0));
         t.unit = t.target ? (unitv.value.trim() || t.unit || "") : "";
         t.count = t.target ? Math.min(t.count||0, t.target) : 0;
-        t.steps = draft;
+        t.steps = syncSteps(draft);
         if(draft.length) openSteps.add(t.id);
         syncDone(t);
         undoStack.push([before]);
@@ -4353,7 +4509,7 @@ function briefData(){
   const late = [], now = [], week = [], loose = [];
   for(const t of tasks.values()){
     if(t.archived) continue;
-    if(waitOne(t,-1)) continue;                 /* 기다리는 것은 아래에서 따로 모은다 */
+    if(waitSelf(t)) continue;                 /* 기다리는 것은 아래에서 따로 모은다 */
     if(t.lane === "routine"){
       if(isToday(t) && !isRoutineDoneToday(t)) now.push(t);
       continue;
@@ -4449,7 +4605,7 @@ function paintBrief(){
   briefBox.append(head);
 
   const wrap = el("div",{class:"bwrap"});
-  /* ‼ v35 을 내보낸 날 "허용" 이 안 눌렸다. 띠는 창 위쪽 흐름에 그려지는데
+  /* ‼ v36 을 내보낸 날 "허용" 이 안 눌렸다. 띠는 창 위쪽 흐름에 그려지는데
      브리핑이 inset:0 으로 덮어 버려서 **클릭이 통째로 삼켜졌다.**
      데이터는 멀쩡하고 화면만 틀린, 이 코드가 세 번째로 당한 종류다.
      그래서 브리핑이 떠 있는 동안에는 띠를 자기 안으로 데려온다. */

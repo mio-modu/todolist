@@ -251,6 +251,40 @@ body.phone .wset input{font-size:16px;height:38px}
 .row .tag.who{color:var(--wait-c);border-color:color-mix(in srgb, var(--wait-c) 38%, transparent)}
 .row .tag.amt{color:var(--lane-must);border-color:color-mix(in srgb, var(--lane-must) 38%, transparent);font-family:var(--font-mono)}
 
+/* ───────── 일 자체의 확인 결과 ───────── */
+.rres{
+  flex:0 0 auto;align-self:flex-start;margin-top:1px;
+  font-size:9.5px;padding:2px 6px;border-radius:5px;
+  border:1px solid var(--line);color:var(--muted);background:transparent;
+  opacity:0;transition:opacity .14s;
+}
+.row:hover .rres, .rres.has, .rres:focus-visible{opacity:1}
+.rres.has{color:var(--accent);border-color:rgba(255,180,84,.38)}
+.rres:hover{color:var(--ink);border-color:var(--muted)}
+/* 결과는 일이 끝나도 지워지지 않는다. 줄이 그어져서도 안 된다. */
+.row .rres-line{margin-top:3px;text-decoration:none}
+.row.done .rres-line{opacity:.78}
+.row.done .rres-line .rt{text-decoration:none;color:var(--muted)}
+
+.sheet .rhead{font-size:11.5px;color:var(--ink);margin-bottom:8px;line-height:1.5;
+  overflow-wrap:anywhere}
+.rtext{
+  width:100%;resize:vertical;font-family:var(--font-ui);font-size:11.5px;line-height:1.6;
+  color:var(--ink);background:var(--surface-2);border:1px solid var(--line);
+  border-radius:6px;padding:7px 8px;
+}
+.rrow{display:flex;align-items:center;gap:8px;margin-top:8px}
+.rlbl{font-size:11px;color:var(--muted);flex:0 0 auto}
+.rdate{
+  flex:1 1 0;min-width:0;height:28px;padding:0 8px;font-size:11px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:6px;color:var(--ink);
+}
+.rhint{font-size:10px;color:var(--muted);opacity:.85;line-height:1.5;margin-top:7px}
+body.phone .rres{opacity:.7;font-size:11.5px;padding:5px 9px}
+body.phone .rtext{font-size:16px}
+body.phone .rdate{font-size:16px;height:38px}
+body.phone .rhead{font-size:13.5px}
+
 /* ───────── 기다리는 중 칸 ───────── */
 .wlane{margin-top:11px;padding-bottom:2px}
 .lane-head .wbad{
@@ -838,7 +872,7 @@ body.phone .wk-dh .d{font-size:13px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v30</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v31</button>
   </footer>
 </div>
 
@@ -1287,10 +1321,17 @@ const live = (t)=> (t && tasks.get(t.id)) || t;
    두 군데서 생긴다 — 세부의 `until`(결과 나는 날)과, 일 자체의 `wait`.
    둘을 한 모양으로 모아서 아래 코드가 한 길로만 다루게 한다. */
 
+/* 무엇을 "확인"하는 일인지 가린다. 확인은 하고 나면 **결과**가 남는데,
+   지금까지는 그 결과를 적을 데가 세부에만 있었다. 일 자체에도 둔다. */
+const CHECKY = /확인|점검|체크|여쭤|여쭈|물어보|물어봐|물어|알아보|알아봐|문의|확정|조회|검토|확답|파악|여부/;
+const isChecky = (t)=> CHECKY.test(String((t && t.title) || ""));
+
 function waitOne(t, i){
   if(i < 0){
-    if(!t.wait || isDone(t)) return null;
-    return {t, i:-1, o:t, label:t.title, under:"", until:t.due||"",
+    /* 일 자체가 기다리는 중이거나, 결과를 적어 두고 **확정될 날**을 달아 둔 것.
+       세부에서 하던 것과 같다 — 결과가 확정되는 날 최종완료다. */
+    if(!(t.wait || (t.res && t.until)) || isDone(t)) return null;
+    return {t, i:-1, o:t, label:t.title, under:"", until:t.until || t.due || "",
             who:t.who||"", amt:t.amt||"", kind:t.wkind||"",
             ping:t.ping||0, pingAt:t.pingAt||""};
   }
@@ -1332,14 +1373,27 @@ function waitPatch(it, fields){
 /* 독촉했다고 적는다. 횟수를 올리고, 다음에 다시 볼 날을 잡는다. */
 function markChased(it, pushDays){
   const n = (it.ping||0) + 1;
-  const next = toStr(addDays(new Date(), Math.max(1, pushDays||3)));
+  const next = nextLook(it, pushDays);
   const before = waitPatch(it, {ping:n, pingAt: todayStr(), until: it.i<0 ? undefined : next,
                                 due: it.i<0 ? next : undefined});
   pushUndo(before, `${n}차 독촉: ${it.label}`);
   showToast(`${n}차 독촉으로 적었습니다 — ${shortDate(next)}에 다시 올라옵니다`);
 }
+/* 다음에 다시 볼 날. **앞으로 당기는 일은 없어야 한다** —
+   12/20 에 확정될 일을 미뤘더니 12/14 가 되면 미룬 게 아니라 당긴 것이다.
+   오늘과 지금 잡힌 날 중 늦은 쪽에서 센다. */
+function nextLook(it, days){
+  const base = (it.until && it.until > todayStr()) ? fromStr(it.until) : new Date();
+  return toStr(addDays(base, Math.max(1, days||3)));
+}
+/* 아직 모르겠다. 날짜만 뒤로 민다. 독촉 횟수는 안 올린다 — 조른 적이 없다. */
+function pushWait(it, days){
+  const next = nextLook(it, days);
+  const before = waitPatch(it, {until: next});
+  pushUndo(before, `미룸: ${shortDate(next)}`);
+}
 /* 받았다. 기다리던 것이 들어왔으니 끝낸다. */
-function markGot(it){
+function markGot(it, self){
   if(it.i < 0){
     const t = live(it.t); const before = thaw(t);
     t.done = true; t.wait = undefined; save(t);
@@ -1347,7 +1401,7 @@ function markGot(it){
   } else {
     toggleStep(live(it.t), it.i);
   }
-  showToast("받은 것으로 적었습니다");
+  showToast(self ? "확인한 것으로 적었습니다 — 결과는 그대로 남습니다" : "받은 것으로 적었습니다");
 }
 
 /* ── 받아내는 말 ────────────────────────────────────────────────
@@ -1528,6 +1582,9 @@ function toggle(t0){
   setDone(t, !isDone(t));
   lastTouched = t.id;
   pushUndo(before, isDone(t) ? "끝냄" : "되살림");
+  /* 확인하는 일을 끝냈다면 알아낸 것이 있을 텐데, 적을 데가 없으면 날아간다.
+     끝낸 줄은 접혀 들어가 버리므로 줄 안에서 묻지 않고 판을 띄운다. */
+  if(isDone(t) && isChecky(t) && !t.res) setTimeout(()=>openResSheet(live(t), true), 120);
 }
 function pushUndo(items, what){
   const group = Array.isArray(items) ? items : [items];
@@ -1638,6 +1695,16 @@ function rowOf(t){
   const title = el("span",{class:"t", text:t.title, title:"두 번 누르면 고치기", ondblclick:(e)=>inlineEdit(e.currentTarget, t)});
   mid.append(title);
   if(t.note) mid.append(el("span",{class:"note", text:t.note}));
+  if(t.res){
+    /* 끝낸 뒤에도 남는다. 결과는 일이 아니라 **알아낸 것**이라서,
+       일이 끝났다고 지워질 까닭이 없다. */
+    const late = t.until && dayDiff(t.until, todayStr()) <= 0;
+    const line = el("div",{class:"res rres-line", title:"눌러서 고치기",
+      onclick:(e)=>{ e.stopPropagation(); openResSheet(t); }});
+    if(t.until) line.append(el("span",{class:"rd"+(late && !done ? " now":""), text:shortDate(t.until)}));
+    line.append(el("span",{class:"rt", text:t.res}));
+    mid.append(line);
+  }
   const tg = tagsOf(t);
   const pr = progressOf(t);
   if(pr) mid.append(gaugeOf(t, pr));
@@ -1648,6 +1715,10 @@ function rowOf(t){
   }
   if(pr && openSteps.has(t.id)) mid.append(pr.kind==="steps" ? stepList(t) : logList(t, pr));
   row.append(mid);
+  if(t.res || isChecky(t))
+    row.append(el("button",{class:"rres"+(t.res?" has":""), type:"button", text:"결과",
+      "aria-label":"확인한 결과", title: t.res ? "결과 고치기" : "확인한 결과 적기",
+      onclick:(e)=>{ e.stopPropagation(); openResSheet(t); }}));
   row.append(el("button",{class:"more", "aria-label":"더보기", html:ICON.dots, onclick:(e)=>openRowSheet(t, e)}));
   return row;
 }
@@ -1858,12 +1929,24 @@ function waitRow(it){
   mid.append(sub);
   row.append(mid);
 
+  /* 둘은 성격이 다르다. 남이 주기로 한 것은 **받아내야** 하고,
+     내가 확인해 둔 결과는 그냥 **확정되기를** 기다릴 뿐이다.
+     상대가 없는데 "독촉" 단추를 내밀면 누구를 조르라는 말인지 알 수 없다. */
+  const self = it.i < 0 && !it.who && !it.t.wait && !!it.t.res;
   const acts = el("div",{class:"wacts"});
-  acts.append(el("button",{type:"button", class:"wgot", title:"기다리던 것이 들어왔습니다", text:"받았음",
-    onclick:(e)=>{ e.stopPropagation(); markGot(it); }}));
-  acts.append(el("button",{type:"button", class:"wchase"+(lv==="late"?" hot":""), title:"받아낼 말 만들기",
-    text: it.ping ? `독촉 ${it.ping+1}차` : "독촉",
-    onclick:(e)=>{ e.stopPropagation(); openChase(it); }}));
+  acts.append(el("button",{type:"button", class:"wgot",
+    title: self ? "확인됐습니다 — 끝냅니다" : "기다리던 것이 들어왔습니다",
+    text: self ? "확인됨" : "받았음",
+    onclick:(e)=>{ e.stopPropagation(); markGot(it, self); }}));
+  if(self){
+    acts.append(el("button",{type:"button", class:"wchase"+(lv==="late"?" hot":""),
+      title:"아직 모르겠으면 사흘 뒤에 다시 올립니다", text:"미루기",
+      onclick:(e)=>{ e.stopPropagation(); pushWait(it, 3); }}));
+  } else {
+    acts.append(el("button",{type:"button", class:"wchase"+(lv==="late"?" hot":""), title:"받아낼 말 만들기",
+      text: it.ping ? `독촉 ${it.ping+1}차` : "독촉",
+      onclick:(e)=>{ e.stopPropagation(); openChase(it); }}));
+  }
   row.append(acts);
   return row;
 }
@@ -2065,7 +2148,7 @@ function render(force){
   for(const lane of LANES){
     /* 일 자체가 기다리는 중이면 맨 위 '기다리는 중' 칸에만 둔다.
        같은 줄을 두 군데 보여 줄 까닭이 없고, 그건 내가 할 일도 아니다. */
-    const all = sortedOf(lane.id).filter(inFocus).filter(t=>!t.wait);
+    const all = sortedOf(lane.id).filter(inFocus).filter(t=>!waitOne(t,-1));
     if(!all.length && ui.focus) continue;
     const open = all.filter(t=>!isDone(t));
     const shut = all.filter(t=>isDone(t));
@@ -2361,6 +2444,54 @@ function editStepName(t0, i, wrap){
 
 /* 세부 하나의 결과를 적는 칸. 날짜가 섞여 있으면 뽑아내 기다리는 날로 삼는다.
    "12월 15일 도착 예정" -> res="도착 예정", until="2026-12-15" */
+/* ── 확인한 결과 ──
+   "금요일 회의 때 확인할 것"을 끝내고 나면 **알아낸 것**이 남는다.
+   그게 사라지면 확인한 보람이 없다. 끝낸 뒤에도 줄에 붙어 있어야 한다.
+   세부에 두던 결과 칸을 일 자체에도 둔다. 날짜를 달면 세부와 똑같이
+   '그 날 확정'이 되고, 아직 안 끝난 일이면 기다리는 칸으로 올라간다. */
+function openResSheet(t0, justDone){
+  const t = live(t0);
+  openSheet("res:"+t.id,(sh)=>{
+    sh.append(el("h3",{text: justDone ? "확인한 결과를 적어 두세요" : "확인한 결과"}));
+    sh.append(el("div",{class:"rhead", text: masked(t) ? "가린 항목" : t.title}));
+    const ta = el("textarea",{class:"rtext", rows:"3",
+      placeholder:"알아낸 것 — 예: 작년에 안 한다고 했는데 올해는 한다고 함. 명단은 김간사가 가짐"});
+    ta.value = t.res || "";
+    sh.append(ta);
+    const dt = el("input",{type:"date", class:"rdate", value: t.until || ""});
+    sh.append(el("div",{class:"rrow"},
+      el("label",{class:"rlbl", for:"", text:"확정되는 날 (선택)"}), dt));
+    sh.append(el("div",{class:"rhint",
+      text:"날짜를 달면 그 날 확정되는 것으로 봅니다. 아직 안 끝난 일이면 맨 위 기다리는 칸에 올라옵니다."}));
+
+    const save1 = ()=>{
+      const before = thaw(t);
+      const v = ta.value.trim();
+      t.res   = v || undefined;
+      t.until = v && dt.value ? dt.value : undefined;
+      t.resAt = v ? todayStr() : undefined;
+      save(t);
+      pushUndo(before, v ? "결과: "+v.slice(0,20) : "결과 지움");
+      closeSheet();
+    };
+    ta.addEventListener("keydown",(e)=>{
+      e.stopPropagation();
+      if(e.key==="Enter" && (e.metaKey || e.ctrlKey)){ e.preventDefault(); save1(); }
+      if(e.key==="Escape"){ e.preventDefault(); closeSheet(); }
+    });
+    const acts = el("div",{class:"acts"});
+    acts.append(el("button",{class:"pri", text:"적어 두기", onclick:save1}));
+    if(t.res) acts.append(el("button",{text:"결과 지우기", onclick:()=>{
+      const before = thaw(t);
+      t.res = undefined; t.until = undefined; t.resAt = undefined;
+      save(t); pushUndo(before, "결과 지움"); closeSheet();
+    }}));
+    acts.append(el("button",{text: justDone ? "안 적을래요" : "닫기", onclick:()=>closeSheet()}));
+    sh.append(acts);
+    setTimeout(()=>{ try{ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }catch(_){} }, 40);
+  });
+}
+
 function editResult(t, i, wrap){
   const st = (t.steps||[])[i];
   if(!st) return;
@@ -2416,7 +2547,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v30 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v31 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -2555,7 +2686,11 @@ function openRowSheet(t){
       wRow.style.display = on ? "flex" : "none";
       if(on && !due.value) due.value = toStr(addDays(new Date(), 7));
     };
-    s.append(el("div",{class:"wtogwrap"}, wOn), wRow);
+    s.append(el("div",{class:"wtogwrap"}, wOn,
+      el("button",{type:"button", class:"wtog", style:"--c:var(--accent)",
+        "aria-pressed": t.res ? "true":"false",
+        text: t.res ? "확인한 결과 고치기" : "확인한 결과 적기",
+        onclick:()=>{ sheetKind = null; openResSheet(t); }})), wRow);
 
     // 세부목록 — 저장을 눌러야 반영된다
     let draft = (t.steps||[]).map(x=>({t:x.t, done:!!x.done}));

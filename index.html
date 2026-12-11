@@ -312,6 +312,7 @@ body.phone .findbar input{font-size:16px}
 .bkbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .bkrow{display:flex;gap:6px;margin-top:6px}
 .bkrow .copy{flex:1 1 0;min-width:0}
+.bkrow select{flex:1 1 0;min-width:0;width:auto}   /* 없으면 select 가 줄을 다 먹는다 */
 .bkrow .copy:disabled{opacity:.45}
 
 /* ───────── 기다리는 중 칸 ───────── */
@@ -824,10 +825,11 @@ body.phone .topbar{
   padding-inline:max(10px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
   padding-bottom:5px;-webkit-app-region:none;app-region:none;gap:1px;
 }
-/* 창 장식과 데스크톱 전용 설정은 휴대폰에서 뜻이 없다. 자리를 아이콘에 내준다. */
+/* 창 장식은 휴대폰에서 뜻이 없다. 자리를 아이콘에 내준다.
+   톱니바퀴는 **남긴다** — 그 안에 백업과 알림 설정이 들어갔고, 둘 다
+   휴대폰에서 더 필요한 것이다. 창 설정 쪽만 판 안에서 빼 놓는다. */
 body.phone .topbar .grip,
 body.phone #btn-hide,
-body.phone #btn-gear,
 body.phone .kbd{display:none!important}
 body.phone .today{font-size:14px;white-space:nowrap;flex:0 0 auto}
 body.phone .left-count{font-size:12.5px;white-space:nowrap;flex:0 0 auto;margin-left:5px}
@@ -892,6 +894,7 @@ body.phone .sheet h3{font-size:14px}
 body.phone .sheet label{font-size:13px}
 body.phone .sheet input,body.phone .sheet select{font-size:16px;padding:8px 10px}
 body.phone .sheet .acts button{min-height:40px}
+body.phone .sheet .bkrow button,body.phone .sheet .bkrow select{min-height:44px}  /* 엄지 */
 
 /* 휴대폰에선 이게 그날의 첫 화면이다. 글씨를 키우고 누를 자리를 45px 로 */
 body.phone .brief .bhead{padding:max(16px, env(safe-area-inset-top)) 18px 0}
@@ -1047,7 +1050,7 @@ body.phone .wk-dh .d{font-size:13px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v34</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v35</button>
   </footer>
 </div>
 
@@ -1948,9 +1951,12 @@ function sortedOf(laneId){
   return [...tasks.values()].filter(t=>t.lane===laneId)
     .sort((a,b)=> (b.pri||0)-(a.pri||0) || (b.pinned?1:0)-(a.pinned?1:0) || (a.order||0)-(b.order||0));
 }
+/* 기다리는 것은 **내가 할 일이 아니다.** 칸에서도 빼 놓고(render) 세는 데서만
+   넣으면, 줄은 안 보이는데 "남은 3" 이라고 적혀 있는 꼴이 된다. 여기서도 뺀다. */
 function todayLeft(){
   let n = 0;
   for(const t of tasks.values()){
+    if(waitOne(t,-1)) continue;
     if(t.lane==="routine" && isToday(t) && !isRoutineDoneToday(t)) n++;
     else if(t.lane==="must" && !t.done && (!t.due || dayDiff(t.due,todayStr())<=0)) n++;
   }
@@ -1959,6 +1965,7 @@ function todayLeft(){
 function todayTotal(){
   let n = 0;
   for(const t of tasks.values()){
+    if(waitOne(t,-1)) continue;
     if(t.lane==="routine" && isToday(t)) n++;
     else if(t.lane==="must" && (!t.due || dayDiff(t.due,todayStr())<=0)) n++;
   }
@@ -2893,7 +2900,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v34 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v35 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -3445,20 +3452,23 @@ $("#find").addEventListener("keydown",(e)=>{
 });
 
 $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
-  s.append(el("h3",{text:"창 설정"}));
-  const grid = el("div",{class:"grid"});
-  const op = el("input",{type:"range", min:"55", max:"100", step:"1", value:String(ui.opacity)});
-  op.oninput = ()=>{ ui.opacity = +op.value; applyOpacity(); };
-  op.onchange = saveUi;
-  grid.append(el("label",{text:"불투명도"}), el("div",{class:"rng"}, op, el("span",{class:"tag", text:ui.opacity+"%"})));
-  s.append(grid);
+  const onPhone = document.body.classList.contains("phone");
+  s.append(el("h3",{text: onPhone ? "설정" : "창 설정"}));
+  if(!onPhone){
+    const grid = el("div",{class:"grid"});
+    const op = el("input",{type:"range", min:"55", max:"100", step:"1", value:String(ui.opacity)});
+    op.oninput = ()=>{ ui.opacity = +op.value; applyOpacity(); };
+    op.onchange = saveUi;
+    grid.append(el("label",{text:"불투명도"}), el("div",{class:"rng"}, op, el("span",{class:"tag", text:ui.opacity+"%"})));
+    s.append(grid);
+  }
   const acts0 = el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:10px"});
   const acts = el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:6px"});
-  acts0.append(el("button",{class:"copy", text:"오늘 브리핑 다시 보기 (⌘B)",
+  acts0.append(el("button",{class:"copy", text:"오늘 브리핑 다시 보기" + (onPhone ? "" : " (⌘B)"),
     onclick:()=>{ closeSheet(); openBrief(); }}));
   acts0.append(el("button",{class:"copy", text:(ui.dense?"보통 간격으로":"촘촘하게 (같은 내용, 더 작게)"), onclick:(e)=>{ ui.dense=!ui.dense; saveUi(); applyDense(); e.currentTarget.textContent = ui.dense?"보통 간격으로":"촘촘하게 (같은 내용, 더 작게)"; }}));
   acts0.append(el("button",{class:"copy", text:(ui.focus?"전체 보기":"오늘 할 것만 보기"), onclick:(e)=>{ ui.focus=!ui.focus; saveUi(); render(); e.currentTarget.textContent = ui.focus?"전체 보기":"오늘 할 것만 보기"; }}));
-  acts0.append(el("button",{class:"copy", text:(ui.week===false?"오른쪽 날짜 판 — 꺼짐":"오른쪽 날짜 판 — 켜짐"), onclick:(e)=>{
+  if(!onPhone) acts0.append(el("button",{class:"copy", text:(ui.week===false?"오른쪽 날짜 판 — 꺼짐":"오른쪽 날짜 판 — 켜짐"), onclick:(e)=>{
     ui.week = ui.week===false; saveUi(); applyWide(); render();
     e.currentTarget.textContent = ui.week===false?"오른쪽 날짜 판 — 꺼짐":"오른쪽 날짜 판 — 켜짐";
     showToast(ui.week===false ? "날짜 판을 접었습니다" : "창을 넓히면 오른쪽에 날짜 판이 열립니다");
@@ -3491,6 +3501,57 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
     acts.append(el("div",{class:"help", text:"창 고정·단축키·메뉴바는 데스크톱 앱으로 설치했을 때만 켜집니다. Claude 데스크톱 앱에서 이 페이지를 열고 '앱으로 설치'를 누르세요."}));
   }
   s.append(acts0); s.append(acts);
+
+  /* 다시 볼 날 알림 */
+  {
+    const pb = el("div",{class:"bkbox"});
+    pb.append(el("div",{class:"sublbl", text:"다시 볼 날 알림"}));
+    const cfg = pingCfg();
+    const row = el("div",{class:"bkrow"});
+    const onBtn = el("button",{class:"copy", text: cfg.on ? "켜짐 — 끄기" : "꺼짐 — 켜기"});
+    onBtn.onclick = ()=>{
+      ui.ping = Object.assign(pingCfg(), {on: !pingCfg().on}); saveUi();
+      onBtn.textContent = pingCfg().on ? "켜짐 — 끄기" : "꺼짐 — 켜기";
+      showToast(pingCfg().on ? "받아야 할 것이 있는 날 한 번 알려 드립니다" : "알림을 껐습니다");
+    };
+    const hour = el("select");
+    for(let h=6; h<=13; h++) hour.append(el("option",{value:String(h), text:`아침 ${h}시`, selected: h===(cfg.hour|0) ? true : null}));
+    hour.onchange = ()=>{
+      ui.ping = Object.assign(pingCfg(), {hour: +hour.value}); saveUi();
+      showToast(`${hour.value}시 이후에 처음 켠 때 알려 드립니다`);
+    };
+    row.append(onBtn, hour);
+    pb.append(row);
+    const w = waitDue().length;
+    pb.append(el("div",{class:"bkrow"},
+      el("button",{class:"copy", text: w ? `지금 보내 보기 (${w}건)` : "지금 보내 보기",
+        /* 토스트로 나갔을 때 "토스트로 보냈습니다" 를 덧붙이면 방금 띄운 내용을
+           **덮어쓴다.** 그 경우엔 토스트 자체가 이미 답이다. */
+        onclick:()=>{ const how = checkPing(true);
+          if(how && how !== "토스트") showToast(`${how}으로 보냈습니다`); }})));
+    /* 브라우저에서는 허락을 받아야 울릴 수 있고, 그 요청은 **누름**에서만 된다. */
+    const canAsk = (()=>{ try{
+      return !notifyOn && typeof Notification !== "undefined" && Notification.permission === "default";
+    }catch(_){ return false; } })();
+    if(canAsk) pb.append(el("div",{class:"bkrow"},
+      el("button",{class:"copy", text:"이 브라우저에 알림 허용하기", onclick:(e)=>{
+        const b = e.currentTarget;
+        try{ Notification.requestPermission().then((r)=>{
+          b.textContent = r==="granted" ? "브라우저 알림 켜짐" : "브라우저가 거절했습니다";
+          showToast(r==="granted" ? "이 브라우저에서도 알림이 울립니다"
+                                  : "브라우저가 알림을 막았습니다 — 창을 열 때 알려 드립니다");
+        }).catch(()=>{ b.textContent = "이 브라우저는 알림을 못 씁니다"; }); }
+        catch(_){ b.textContent = "이 브라우저는 알림을 못 씁니다"; }
+      }})));
+    const where = notifyOn ? "설치한 위젯이 떠 있으면 바탕화면 알림으로 울립니다."
+      : webNotifyOn() ? "이 브라우저의 알림으로 울립니다."
+      : "지금은 창을 열어 둔 동안에만 알려 드립니다.";
+    pb.append(el("div",{class:"help pinghelp", text:
+      `받아야 할 것의 다시 볼 날이 되면 ${cfg.hour|0}시 이후에 하루 한 번, 여러 건이어도 묶어서 한 번만 알립니다. ${where} `
+      + "브라우저와 휴대폰은 창이 닫혀 있는 동안 아무것도 못 울립니다 — 그건 웹의 한계지 설정 문제가 아닙니다. "
+      + "브리핑에서 이미 봤다면 그날은 다시 울리지 않습니다."}));
+    s.append(pb);
+  }
 
   /* 백업 — 내 데이터는 내가 들고 나갈 수 있어야 한다 */
   const bk = el("div",{class:"bkbox"});
@@ -4030,23 +4091,42 @@ function hush(v){ if(v && typeof v.catch === "function") v.catch(()=>{}); return
 function syncDesktopBits(){
   if(!desktop || !desktop.window) return;
   try{
-    const n = todayLeft();
-    const bits = String(n)+"|"+trayOn;
+    const n = todayLeft(), dues = waitDue(), w = dues.length;
+    const bits = n+"|"+w+"|"+trayOn;
     if(bits===lastBits) return;
     lastBits = bits;
-    hush(desktop.app?.dock?.setBadge?.(n ? String(n) : ""));
+    /* 배지에 두 숫자를 싣는다. 내가 할 일과 **남이 줘야 할 것**은 다른 종류다. */
+    hush(desktop.app?.dock?.setBadge?.(w ? `${n}·${w}` : (n ? String(n) : "")));
     if(!trayOn) return;
-    syncTray(n);
+    syncTray(n, dues);
   }catch(e){ noteCrash("syncDesktopBits", e); }
 }
-function syncTray(n){
+function syncTray(n, dues){
   if(!(desktop && desktop.tray && desktop.tray.set)) return;
+  const w = (dues||[]).length;
+  /* 알림은 눌러도 아무 데도 안 간다(show 는 body 만 받는다). 그래서 **메뉴바**가
+     그 손잡이가 된다. 여기서 바로 그 건의 받아내기 판을 연다. */
+  const wmenu = w ? [
+    {type:"separator"},
+    {label:`받아야 할 것 ${w}건`, enabled:false},
+    ...dues.slice(0,5).map(it=>({
+      label: pingOne(it).slice(0,60),
+      click: async()=>{
+        if(ghost) setGhost(false);
+        await rescueWindow(true);
+        setTimeout(()=>{ try{ closeBrief(); openChase(it); }catch(_){} }, 140);
+      },
+    })),
+    ...(w > 5 ? [{label:`그리고 ${w-5}건 더`, enabled:false}] : []),
+  ] : [];
   const r = desktop.tray.set({
     icon: drawTrayIcon(),
-    title: String(n),
-    toolTip: n ? `오늘 남은 일 ${n}개` : "오늘 할 일을 다 끝냈습니다",
+    title: w ? `${n}·${w}` : String(n),
+    toolTip: (n ? `오늘 남은 일 ${n}개` : "오늘 할 일을 다 끝냈습니다")
+           + (w ? ` · 받아야 할 것 ${w}개` : ""),
     menu: [
       {label: n ? `오늘 남은 일 ${n}개` : "오늘 남은 일 없음", enabled:false},
+      ...wmenu,
       {type:"separator"},
       {label:"위젯 보이기 / 빠른 추가", click: async()=>{
         if(ghost) setGhost(false);
@@ -4227,7 +4307,7 @@ async function bootDb(){
     offerSyncLocal();
     if(dbLive) backfillTargets();
     if(briefOn && !same) paintBrief();
-    if(dbLive) maybeBrief();
+    if(dbLive){ maybeBrief(); try{ checkPing(); }catch(_){} }
   }, (err)=>{
     clearTimeout(timer);
     setStatus("동기화 중단 ("+(err.code||"오류")+") — 이 기기에만 저장됩니다", "off");
@@ -4369,7 +4449,7 @@ function paintBrief(){
   briefBox.append(head);
 
   const wrap = el("div",{class:"bwrap"});
-  /* ‼ v34 을 내보낸 날 "허용" 이 안 눌렸다. 띠는 창 위쪽 흐름에 그려지는데
+  /* ‼ v35 을 내보낸 날 "허용" 이 안 눌렸다. 띠는 창 위쪽 흐름에 그려지는데
      브리핑이 inset:0 으로 덮어 버려서 **클릭이 통째로 삼켜졌다.**
      데이터는 멀쩡하고 화면만 틀린, 이 코드가 세 번째로 당한 종류다.
      그래서 브리핑이 떠 있는 동안에는 띠를 자기 안으로 데려온다. */
@@ -4431,6 +4511,9 @@ function openBrief(){
 }
 function closeBrief(){
   if(!briefOn) return;
+  /* 받아야 할 것을 브리핑에서 **눈으로 봤다면** 그날 알림은 울리지 않는다.
+     1초 전에 화면에 띄워 놓고 다시 두드리는 것은 그냥 소음이다. */
+  try{ if(waitDue().length) markPinged(); }catch(_){}
   briefOn = false;
   briefBox.hidden = true;
   briefBox.innerHTML = "";
@@ -4453,6 +4536,72 @@ function maybeBrief(){
 try{ if(/[?&]test=1/.test(location.search))
   window.__ttw = {setBanner, openBrief, closeBrief, isBriefOn:()=>briefOn}; }catch(_){}
 
+/* ───────── 다시 볼 날 알림 ─────────
+   기다리는 칸의 값어치는 "12/20에 다시 올라옵니다" 라는 **약속** 하나에
+   걸려 있다. 그런데 창을 안 보고 있으면 그 약속이 안 지켜진다. 적어 두고
+   잊어버리는 것과 같아진다. 그래서 하루 한 번 밖에서 두드린다.
+
+   건마다 울리지 않는다. 다섯 건이면 다섯 번 울리는 꼴인데 그러면 꺼 버린다.
+   **하루 한 번, 하나로 묶어서.** 브리핑과 같은 생각이다. */
+const PING_DEF = {on:true, hour:9};
+const pingCfg = ()=> Object.assign({}, PING_DEF, ui.ping || {});
+const pingKey = ()=> "ping:" + todayStr();
+function waitDue(){
+  const today = todayStr();
+  return waitList().filter(it=> it.until && dayDiff(it.until, today) <= 0);
+}
+function pingOne(it){
+  const d = lateDays(it);
+  const hid = masked(it.t);          /* 가린 것은 이름도 금액도 안 내보낸다 */
+  return (hid ? "가린 항목"
+              : (it.who ? it.who + "님 " : "") + it.label + (it.amt ? " " + it.amt : ""))
+       + (d ? ` (${d}일 지남)` : "");
+}
+function pingText(list){
+  const one = pingOne(list[0]);
+  return (list.length === 1
+    ? `오늘 받아야 — ${one}`
+    : `오늘 받아야 할 것 ${list.length}건 — ${one} 외 ${list.length-1}건`).slice(0, 300);
+}
+const webNotifyOn = ()=>{ try{
+  return typeof Notification !== "undefined" && Notification.permission === "granted";
+}catch(_){ return false; } };
+
+/* 어디로 두드릴 수 있는지는 자리마다 다르다. 설치한 위젯이면 진짜 알림,
+   브라우저에서 허락을 받아 뒀으면 그것, 둘 다 아니면 화면 안의 토스트다.
+   토스트는 **보고 있을 때만** 쓸모가 있다. 그 한계는 설정에 적어 둔다. */
+function sayPing(body){
+  if(notifyOn && desktop && desktop.notification){
+    try{ desktop.notification.show({body}).catch(()=>showToast(body)); return "위젯 알림"; }
+    catch(_){ showToast(body); return "토스트"; }
+  }
+  if(webNotifyOn()){ try{ new Notification(body); return "브라우저 알림"; }catch(_){} }
+  showToast(body);
+  return "토스트";
+}
+function checkPing(force){
+  if(!force){
+    const cfg = pingCfg();
+    if(!cfg.on) return;
+    if(!tasks.size) return;                               /* 아직 아무것도 안 왔다 */
+    if(new Date().getHours() < (cfg.hour|0)) return;
+    if(fired.has(pingKey())) return;
+  }
+  const list = waitDue();
+  if(!list.length){
+    if(force) showToast("오늘 받아야 할 것이 없습니다 — 알림은 있을 때만 울립니다");
+    return;
+  }
+  if(!force) markPinged();
+  return sayPing(pingText(list));
+}
+function markPinged(){
+  if(fired.has(pingKey())) return;
+  fired.add(pingKey());
+  LS.set(K.fired, [...fired].slice(-200));
+}
+setInterval(()=>{ try{ checkPing(); }catch(e){ noteCrash("다시 볼 날 알림", e); } }, 60000);
+
 /* ───────── 알림과 날짜 넘김 ───────── */
 let fired = new Set(LS.get(K.fired,[]));
 setInterval(()=>{
@@ -4470,13 +4619,14 @@ setInterval(()=>{
   }
 }, 30000);
 let dayMark = todayStr();
-function checkDay(){ if(todayStr()!==dayMark){ dayMark = todayStr(); lastBits=""; briefTried = false; render(); maybeBrief(); } }
+function checkDay(){ if(todayStr()!==dayMark){ dayMark = todayStr(); lastBits=""; briefTried = false; render(); maybeBrief(); try{ checkPing(); }catch(_){} } }
 setInterval(checkDay, 60000);
-document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkDay(); });
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden){ checkDay(); try{ checkPing(); }catch(_){} } });
 
 /* ───────── 켜기 ───────── */
 paintChips(); applyDense(); applyOpacity(); setFieldIcon("idle"); applyWide(); render();
 maybeBrief();
+setTimeout(()=>{ try{ checkPing(); }catch(_){} }, 1500);
 setStatus("저장소 연결 중", "");
 bootDb();
 setTimeout(backfillTargets, 4000);     // 저장소에 못 닿아도 이 기기 사본에는 걸어 준다

@@ -285,6 +285,35 @@ body.phone .rtext{font-size:16px}
 body.phone .rdate{font-size:16px;height:38px}
 body.phone .rhead{font-size:13.5px}
 
+/* ───────── 찾기 ───────── */
+/* display 를 주면 브라우저가 기본으로 주는 [hidden]{display:none} 을 덮어쓴다.
+   hidden 을 켜도 그대로 보였다. 속성만 보고 테스트했으면 못 찾았을 것이다. */
+.findbar[hidden]{display:none}
+.findbar{
+  display:flex;align-items:center;gap:7px;margin:7px 12px 0;padding:0 9px;
+  height:32px;background:var(--surface-2);border:1px solid var(--accent2);border-radius:8px;
+}
+.findbar .fico{width:13px;height:13px;flex:0 0 auto;color:var(--accent2)}
+.findbar input{
+  flex:1 1 auto;min-width:0;background:transparent;border:0;outline:none;
+  color:var(--ink);font-family:var(--font-ui);font-size:12px;
+}
+.findbar input::placeholder{color:var(--muted);opacity:.75}
+.findbar .fct{font-family:var(--font-mono);font-size:10.5px;color:var(--accent2);white-space:nowrap}
+.findbar .fct.none{color:var(--danger)}
+.findbar .fx{color:var(--muted);font-size:11px;padding:2px 4px;background:transparent;border:0}
+.findbar .fx:hover{color:var(--ink)}
+#btn-find.on{color:var(--accent2)}
+body.finding .lane-head .ct{color:var(--accent2)}
+body.phone .findbar{height:42px;margin:7px 10px 0}
+body.phone .findbar input{font-size:16px}
+
+/* ───────── 백업 ───────── */
+.bkbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.bkrow{display:flex;gap:6px;margin-top:6px}
+.bkrow .copy{flex:1 1 0;min-width:0}
+.bkrow .copy:disabled{opacity:.45}
+
 /* ───────── 기다리는 중 칸 ───────── */
 .wlane{margin-top:11px;padding-bottom:2px}
 .lane-head .wbad{
@@ -804,6 +833,9 @@ body.phone .wk-dh .d{font-size:13px}
     <button class="iconbtn only-phone" id="btn-cal" title="주간 보기" aria-pressed="false">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="3.2" width="12" height="10.6" rx="2"/><path d="M2 6.6h12M5.4 1.8v2.4M10.6 1.8v2.4"/></svg>
     </button>
+    <button class="iconbtn" id="btn-find" title="찾기 (⌘F · 초성도 됩니다)" aria-pressed="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4L14 14"/></svg>
+    </button>
     <button class="iconbtn" id="btn-focus" title="오늘 할 것만 보기" aria-pressed="false">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="1.9" fill="currentColor" stroke="none"/></svg>
     </button>
@@ -821,6 +853,12 @@ body.phone .wk-dh .d{font-size:13px}
     </button>
   </header>
 
+  <div class="findbar" id="findbar" hidden>
+    <svg class="fico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4L14 14"/></svg>
+    <input id="find" type="text" autocomplete="off" spellcheck="false" placeholder="찾기 — 제목·결과·세부·사람. 초성도 됩니다 (ㅇㅎㅂㅇ)" aria-label="찾기">
+    <span class="fct" id="findcount"></span>
+    <button class="fx" id="findx" type="button" aria-label="찾기 닫기">✕</button>
+  </div>
   <div class="meter"><i id="meterfill"></i></div>
 
   <div class="body">
@@ -872,7 +910,7 @@ body.phone .wk-dh .d{font-size:13px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v31</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v32</button>
   </footer>
 </div>
 
@@ -1312,6 +1350,168 @@ const live = (t)=> (t && tasks.get(t.id)) || t;
 
    그리고 기다리는 날짜가 그 **일 전체의 마감**이 된다. 12/15에 도착한다면
    그 일은 12/15 전에는 끝날 수가 없기 때문이다. 앞당기지는 않고 미루기만 한다. */
+/* ───────── 내보내기 · 가져오기 ──────────────────────────────
+   Microsoft To Do 가 2027년에 문을 닫는데 개인 사용자에게는 내보내기조차
+   아직 안 줬다. 그걸 분석해 놓고 정작 이 앱에 내보내기가 없었다.
+   남의 앱에 데이터가 갇히는 걸 문제라고 말하려면 내 앱부터 열려 있어야 한다.
+
+   JSON 은 하나도 안 잃는 백업이고, CSV 는 사람이 읽고 엑셀로 여는 것이다.
+   둘 다 준다. 그리고 **되돌릴 수 있어야** 백업이므로 가져오기도 같이 둔다. */
+function exportName(ext){
+  const d = new Date(), p2 = (n)=>String(n).padStart(2,"0");
+  return `떠있는투두-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}.${ext}`;
+}
+function download(name, text, mime){
+  try{
+    const blob = new Blob(["﻿" + text], {type: mime + ";charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = el("a",{href:url, download:name});
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    showToast(`${name} 로 내려받았습니다`);
+  }catch(e){ showToast("내려받지 못했습니다: " + (e && e.message)); }
+}
+function exportJson(){
+  const out = {kind:"ttw-backup", ver:1, at:new Date().toISOString(),
+               tasks: [...tasks.values()].map(t=>clean(thaw(t))), ui: thaw(ui)};
+  download(exportName("json"), JSON.stringify(out, null, 2), "application/json");
+}
+const csvCell = (v)=>{
+  const x = String(v==null ? "" : v);
+  return /[",\n\r]/.test(x) ? '"' + x.replace(/"/g,'""') + '"' : x;
+};
+function exportCsv(){
+  const head = ["제목","칸","기한","끝냄","끝낸날","확인한 결과","확정되는 날",
+                "기다림","누구에게서","금액","독촉횟수","개수","전체개수","단위","메모","세부","가림"];
+  const rows = [head];
+  for(const t of [...tasks.values()].sort((a,b)=>String(a.lane).localeCompare(String(b.lane)))){
+    rows.push([
+      t.title, (LANE[t.lane]||{}).nm || t.lane, t.due || "", isDone(t) ? "O" : "",
+      t.doneAt ? String(t.doneAt).slice(0,10) : "", t.res || "", t.until || "",
+      t.wait ? "O" : "", t.who || "", t.amt || "", t.ping || "",
+      t.target ? (t.count||0) : "", t.target || "", t.unit || "", t.note || "",
+      (t.steps||[]).map(x=>(x.done?"[v] ":"[ ] ") + x.t + (x.res ? ` — ${x.res}${x.until?" ("+x.until+")":""}` : "")).join(" / "),
+      t.private ? "O" : "",
+    ].map(csvCell).join(","));
+  }
+  download(exportName("csv"), rows.join("\r\n"), "text/csv");
+}
+/* 가져오기. 같은 id 는 **더 늦게 고친 쪽**을 남긴다. 두 기기에서 따로
+   쓰다가 합치는 일이 실제로 생기므로, 통째로 덮어쓰지 않는다. */
+function importJson(text){
+  let d;
+  try{ d = JSON.parse(text); }catch(_){ showToast("읽을 수 없는 파일입니다"); return; }
+  const list = Array.isArray(d) ? d : (d && Array.isArray(d.tasks) ? d.tasks : null);
+  if(!list){ showToast("이 앱이 내보낸 파일이 아닌 것 같습니다"); return; }
+  let add = 0, upd = 0, skip = 0;
+  for(const raw of list){
+    const t = thaw(raw);
+    if(!t || typeof t.title !== "string" || !t.title.trim()){ skip++; continue; }
+    if(!t.id) t.id = uid();
+    if(!LANE[t.lane]) t.lane = "must";
+    const cur = tasks.get(t.id);
+    if(cur && String(cur.updatedAt||"") >= String(t.updatedAt||"")){ skip++; continue; }
+    cur ? upd++ : add++;
+    save(t);
+  }
+  showToast(`새로 ${add}건 · 바뀐 것 ${upd}건 · 그대로 둔 것 ${skip}건`);
+}
+function pickImport(){
+  const f = el("input",{type:"file", accept:".json,application/json", style:"display:none"});
+  f.onchange = ()=>{
+    const file = f.files && f.files[0];
+    if(!file) return;
+    const r = new FileReader();
+    r.onload = ()=>{ importJson(String(r.result||"")); f.remove(); };
+    r.onerror = ()=>{ showToast("파일을 못 읽었습니다"); f.remove(); };
+    r.readAsText(file);
+  };
+  document.body.append(f); f.click();
+}
+
+/* ───────── 보관 ─────────
+   끝낸 일은 "끝낸 일 N" 아래로 접히기만 할 뿐 영영 안 없어진다.
+   지우는 건 무섭고 두는 건 쌓인다. 그래서 치워 두되 찾기로는 나온다. */
+const ARCH_DAYS = 30;
+function archivable(){
+  const cut = toStr(addDays(new Date(), -ARCH_DAYS));
+  return [...tasks.values()].filter(t=>
+    t.lane !== "routine" && isDone(t) && !t.archived &&
+    String(t.doneAt||"").slice(0,10) && String(t.doneAt).slice(0,10) < cut);
+}
+function archiveOld(){
+  const list = archivable();
+  if(!list.length){ showToast(`${ARCH_DAYS}일 넘은 끝낸 일이 없습니다`); return; }
+  const before = list.map(thaw);
+  for(const t0 of list){ const t = live(t0); t.archived = true; save(t); }
+  pushUndo(before, "보관함으로 치움");
+}
+
+/* ───────── 찾기 ─────────────────────────────────────────────
+   16건이 넘어가면 눈으로 훑는 게 안 된다. 100건이면 못 쓴다.
+   어느 할 일 앱에도 있는 것이 여기만 없었다.
+
+   한국어라서 두 가지를 더 한다.
+   하나, 띄어쓰기를 무시한다 — "요한복음강의"로 "요한복음 강의안"을 찾는다.
+   둘, **초성**으로 찾는다 — "ㅇㅎㅂㅇ"으로 "요한복음"을 찾는다.
+   한글 음절은 0xAC00 부터 초성 19 × 중성 21 × 종성 28 로 가지런히 놓여 있어서
+   (코드 - 0xAC00) / 588 이 초성 번호다. 이걸 아는 앱이 거의 없다. */
+const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+function choOf(str){
+  let out = "";
+  for(const ch of String(str||"")){
+    const c = ch.charCodeAt(0);
+    out += (c >= 0xAC00 && c <= 0xD7A3) ? CHO[Math.floor((c - 0xAC00) / 588)] : ch;
+  }
+  return out;
+}
+const squash = (x)=> String(x||"").toLowerCase().replace(/\s+/g,"");
+/* 한 건에서 찾을 수 있는 모든 글. 결과와 세부까지 뒤진다 —
+   "그때 뭐라고 했더라"를 찾는 게 찾기의 절반이다. */
+function hayOf(t){
+  if(t.__hay && t.__hayAt === t.updatedAt) return t.__hay;
+  const bits = [t.title, t.note, t.res, t.who, t.amt];
+  for(const st of (t.steps||[])) bits.push(st.t, st.res, st.who);
+  for(const g of (t.log||[])) bits.push(g && g.t);
+  const raw = squash(bits.filter(Boolean).join(" "));
+  const hay = {raw, cho: choOf(raw)};
+  try{ Object.defineProperty(t, "__hay", {value:hay, configurable:true, enumerable:false});
+       Object.defineProperty(t, "__hayAt", {value:t.updatedAt, configurable:true, enumerable:false}); }catch(_){}
+  return hay;
+}
+let findQ = "";
+const allCho = (q)=> /^[ㄱ-ㅎ]+$/.test(q);
+function findHit(t){
+  if(!findQ) return true;
+  const q = squash(findQ), h = hayOf(t);
+  /* 초성만 친 경우에만 초성으로 본다.
+     글자를 친 것까지 초성으로 한 번 더 보면 안 된다 — "교역자"(ㄱㅇㅈ)가
+     "…하기 언제"(ㅎ|ㄱㅇㅈ) 에 걸린다. 세 글자짜리 한국어는 거의 다 이렇게
+     부딪히므로, 넓게 잡은 게 아니라 그냥 틀린 것이다. */
+  return allCho(q) ? h.cho.includes(q) : h.raw.includes(q);
+}
+function setFind(q){
+  findQ = String(q||"");
+  const on = !!findQ.trim();
+  document.body.classList.toggle("finding", on);
+  render(true);
+}
+function openFind(){
+  const bar = $("#findbar"), inp = $("#find");
+  bar.hidden = false;
+  $("#btn-find").setAttribute("aria-pressed","true");
+  $("#btn-find").classList.add("on");
+  inp.focus(); inp.select();
+}
+function closeFind(){
+  $("#findbar").hidden = true;
+  $("#find").value = "";
+  $("#btn-find").setAttribute("aria-pressed","false");
+  $("#btn-find").classList.remove("on");
+  setFind("");
+  input.focus();
+}
+
 /* ───────── 기다리는 일 ─────────────────────────────────────────
    할 일 목록은 "내가 할 것"만 담는다. 그런데 일이 틀어지는 자리는
    거의 언제나 "남이 주기로 한 것"이다. 입금, 회신, 승인, 서명, 납품.
@@ -1884,7 +2084,7 @@ function stepList(t){
 const wsafe = (it, x)=> masked(it.t) ? "가린 항목" : String(x||"");
 
 function waitBox(){
-  const list = waitList();
+  const list = waitList().filter(it=>findHit(it.t));
   /* 비면 칸을 접는다. 다만 한 번도 안 써 본 사람에게는 빈 채로 보여 줘서
      이런 칸이 있다는 걸 알린다. 한 번 쓰고 나면 다시 안 보인다. */
   if(list.length) LS.set("ttw.waitseen.v1", true);
@@ -2131,6 +2331,11 @@ function render(force){
   $("#leftcount").textContent = total ? (tight ? `${left}/${total}` : `· 남은 ${left}/${total}`)
                                       : (tight ? "" : "· 오늘 할 일 없음");
   $("#meterfill").style.width = total ? Math.round((total-left)/total*100)+"%" : "0%";
+  if(findQ.trim()){
+    const n = [...tasks.values()].filter(findHit).length;
+    $("#findcount").textContent = n ? `${n}건` : "없음";
+    $("#findcount").classList.toggle("none", !n);
+  } else $("#findcount").textContent = "";
   $("#btn-done").setAttribute("aria-pressed", ui.showDone?"true":"false");
   $("#btn-done").classList.toggle("on", ui.showDone);
   $("#btn-focus").setAttribute("aria-pressed", ui.focus?"true":"false");
@@ -2148,7 +2353,10 @@ function render(force){
   for(const lane of LANES){
     /* 일 자체가 기다리는 중이면 맨 위 '기다리는 중' 칸에만 둔다.
        같은 줄을 두 군데 보여 줄 까닭이 없고, 그건 내가 할 일도 아니다. */
-    const all = sortedOf(lane.id).filter(inFocus).filter(t=>!waitOne(t,-1));
+    let all = sortedOf(lane.id).filter(inFocus).filter(t=>!waitOne(t,-1));
+    if(findQ.trim()) all = all.filter(findHit);        /* 찾을 때는 보관한 것도 나온다 */
+    else all = all.filter(t=>!t.archived);
+    if(findQ.trim() && !all.length) continue;
     if(!all.length && ui.focus) continue;
     const open = all.filter(t=>!isDone(t));
     const shut = all.filter(t=>isDone(t));
@@ -2167,7 +2375,7 @@ function render(force){
     } else {
       for(const t of open) rows.append(safeRow(t));
       if(shut.length){
-        if(ui.showDone){ for(const t of shut) rows.append(safeRow(t)); }
+        if(ui.showDone || findQ.trim()){ for(const t of shut) rows.append(safeRow(t)); }
         else rows.append(el("div",{class:"donehead"}, el("span",{text:`끝낸 일 ${shut.length}`}),
           el("button",{style:"color:var(--accent2);text-decoration:underline", text:"보기", onclick:()=>{ ui.showDone=true; saveUi(); render(); }})));
       }
@@ -2547,7 +2755,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v31 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v32 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -3085,6 +3293,15 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
 
 /* ───────── 창 설정 ───────── */
 let shortcutsOn = false;
+$("#btn-find").onclick = ()=>{ if($("#findbar").hidden) openFind(); else closeFind(); };
+$("#findx").onclick = closeFind;
+$("#find").addEventListener("input",(e)=> setFind(e.target.value));
+$("#find").addEventListener("keydown",(e)=>{
+  e.stopPropagation();                       /* 전역 단축키가 글자를 가로채지 않게 */
+  if(e.key==="Escape"){ e.preventDefault(); closeFind(); }
+  if(e.key==="Enter"){ e.preventDefault(); e.target.blur(); }
+});
+
 $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
   s.append(el("h3",{text:"창 설정"}));
   const grid = el("div",{class:"grid"});
@@ -3130,6 +3347,21 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
     acts.append(el("div",{class:"help", text:"창 고정·단축키·메뉴바는 데스크톱 앱으로 설치했을 때만 켜집니다. Claude 데스크톱 앱에서 이 페이지를 열고 '앱으로 설치'를 누르세요."}));
   }
   s.append(acts0); s.append(acts);
+
+  /* 백업 — 내 데이터는 내가 들고 나갈 수 있어야 한다 */
+  const bk = el("div",{class:"bkbox"});
+  bk.append(el("div",{class:"sublbl", text:"내 데이터"}));
+  const n = tasks.size, na = archivable().length;
+  bk.append(el("div",{class:"bkrow"},
+    el("button",{class:"copy", text:`전부 백업 (JSON · ${n}건)`, onclick:exportJson}),
+    el("button",{class:"copy", text:"엑셀로 보기 (CSV)", onclick:exportCsv})));
+  bk.append(el("div",{class:"bkrow"},
+    el("button",{class:"copy", text:"백업 파일에서 되살리기", onclick:pickImport}),
+    el("button",{class:"copy", text: na ? `${ARCH_DAYS}일 넘은 끝낸 일 ${na}건 보관` : "보관할 것 없음",
+      disabled: na ? null : true, onclick:()=>{ archiveOld(); closeSheet(); }})));
+  bk.append(el("div",{class:"help", text:"JSON 은 하나도 안 잃는 백업이고 CSV 는 엑셀로 여는 용도입니다. 되살릴 때는 같은 항목이면 더 늦게 고친 쪽만 남기므로, 두 기기에서 따로 쓴 것도 안전하게 합쳐집니다. 보관한 것은 목록에서 빠지지만 찾기(⌘F)로는 그대로 나옵니다."}));
+  s.append(bk);
+
   s.append(el("div",{class:"acts"}, el("button",{text:"닫기", onclick:closeSheet})));
 });
 function applyDense(){ document.body.classList.toggle("dense", !!ui.dense); }
@@ -3329,7 +3561,8 @@ input.addEventListener("keydown",(e)=>{
 });
 document.addEventListener("keydown",(e)=>{
   const meta = e.metaKey || e.ctrlKey;
-  if(meta && (e.key==="k"||e.key==="K")){ e.preventDefault(); input.focus(); input.select(); }
+  if(meta && (e.key==="f"||e.key==="F")){ e.preventDefault(); openFind(); }
+  else if(meta && (e.key==="k"||e.key==="K")){ e.preventDefault(); input.focus(); input.select(); }
   else if(meta && e.key>="1" && e.key<="4"){ e.preventDefault(); ui.lane = LANES[+e.key-1].id; saveUi(); paintChips(); paintPreview(); }
   else if(meta && (e.key==="z"||e.key==="Z")){ if(undoStack.length){ e.preventDefault(); undo(); } }
 });

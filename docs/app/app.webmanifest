@@ -1,0 +1,36 @@
+{
+  "id": "./",
+  "name": "떠 있는 투두",
+  "short_name": "투두",
+  "description": "한 줄로 적는 할 일 목록. 오늘 할 일을 먼저 보여 주고, 남이 주기로 한 것까지 같이 추적합니다.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#0d1118",
+  "theme_color": "#0d1118",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "오늘 브리핑",
+      "short_name": "브리핑",
+      "description": "오늘 남은 일을 한 장으로 봅니다",
+      "url": "./?go=brief",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "바로 적기",
+      "short_name": "적기",
+      "description": "입력칸으로 바로 들어갑니다",
+      "url": "./?go=add",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

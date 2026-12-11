@@ -529,6 +529,21 @@ body.phone .brief .brow.flat .bt{margin-left:34px}
   border:1px solid rgba(201,163,255,.42);color:var(--wait-c);background:transparent;cursor:pointer;
 }
 .brief .bchase:hover{background:rgba(201,163,255,.12)}
+/* 띠 알림이 브리핑 **안으로** 들어온다. 바깥 띠는 창 위쪽 흐름에 그려지는데
+   브리핑이 화면을 통째로 덮으면 그 아래 깔려 눌리지 않는다. */
+.brief .bperm{
+  display:flex;gap:9px;align-items:center;margin-top:4px;margin-bottom:6px;
+  padding:10px 11px;border-radius:var(--r);
+  background:rgba(255,180,84,.1);border:1px solid rgba(255,180,84,.34);
+}
+.brief .bpt{flex:1;min-width:0;font-size:11.5px;color:var(--surface-ink);line-height:1.5}
+.brief .bpt b{display:block;font-size:12.5px;font-weight:600;color:var(--ink);margin-bottom:1px}
+.brief .bpgo{flex:0 0 auto;padding:7px 12px;border-radius:7px;border:0;cursor:pointer;
+  background:var(--accent);color:#1a1205;font-size:12px;font-weight:600}
+.brief .bpgo:hover{filter:brightness(1.08)}
+.brief .bpx{flex:0 0 auto;width:26px;height:26px;border:0;background:transparent;
+  color:var(--muted);font-size:11px;border-radius:6px;cursor:pointer}
+.brief .bpx:hover{background:var(--surface-2);color:var(--ink)}
 .brief .bnone{font-size:13px;color:var(--muted);padding:13px 0 2px;line-height:1.65}
 .brief .bmore{font-size:11px;color:var(--muted);padding:7px 2px;opacity:.8}
 .brief .bfoot{
@@ -897,6 +912,11 @@ body.phone .brief .brow .box{width:22px;height:22px;border-radius:6px}
 body.phone .brief .brow .box::after{inset:-12px}                   /* 45px */
 body.phone .brief .brow .box svg{width:13px;height:13px}
 body.phone .brief .bchase{font-size:12.5px;padding:7px 12px;border-radius:8px}
+body.phone .brief .bperm{padding:13px;gap:11px;margin-bottom:8px}
+body.phone .brief .bpt{font-size:13px}
+body.phone .brief .bpt b{font-size:14.5px}
+body.phone .brief .bpgo{font-size:14px;padding:11px 16px;border-radius:9px;min-height:44px}
+body.phone .brief .bpx{width:36px;height:36px;font-size:13px}
 body.phone .brief .bnone{font-size:14.5px}
 body.phone .brief .bfoot{padding:12px 18px calc(14px + env(safe-area-inset-bottom))}
 body.phone .brief .bgo{min-height:50px;font-size:16px;border-radius:12px}
@@ -1027,7 +1047,7 @@ body.phone .wk-dh .d{font-size:13px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v33</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v34</button>
   </footer>
 </div>
 
@@ -2873,7 +2893,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v33 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v34 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -3500,7 +3520,7 @@ function setBanner(key, data){ if(data) banners.set(key,data); else banners.dele
 function paintBanner(){
   const key = BORDER.find(k=>banners.has(k));
   const b = $("#banner");
-  if(!key){ b.classList.remove("show"); b.removeAttribute("data-k"); return; }
+  if(!key){ b.classList.remove("show"); b.removeAttribute("data-k"); if(briefOn) paintBrief(); return; }
   const d = banners.get(key);
   b.dataset.k = key;                /* 어떤 알림인지 표시해 둔다 — CSS 가 이걸로 고른다 */
   const t = $("#banner-text"); t.innerHTML = "";
@@ -3511,6 +3531,7 @@ function paintBanner(){
   go.onclick = ()=>{ d.onGo && d.onGo(); };
   $("#banner-x").onclick = ()=> setBanner(key, null);
   b.classList.add("show");
+  if(briefOn) paintBrief();      /* 브리핑이 떠 있으면 그 안의 띠도 같이 고친다 */
 }
 
 /* ───────── 입력 ───────── */
@@ -4348,6 +4369,22 @@ function paintBrief(){
   briefBox.append(head);
 
   const wrap = el("div",{class:"bwrap"});
+  /* ‼ v34 을 내보낸 날 "허용" 이 안 눌렸다. 띠는 창 위쪽 흐름에 그려지는데
+     브리핑이 inset:0 으로 덮어 버려서 **클릭이 통째로 삼켜졌다.**
+     데이터는 멀쩡하고 화면만 틀린, 이 코드가 세 번째로 당한 종류다.
+     그래서 브리핑이 떠 있는 동안에는 띠를 자기 안으로 데려온다. */
+  const bk = BORDER.find(k=> banners.has(k)
+    && !(k === "install" && document.body.classList.contains("phone")));
+  if(bk){
+    const bd = banners.get(bk);
+    const bar = el("div",{class:"bperm"});
+    bar.append(el("div",{class:"bpt"}, el("b",{text:bd.title}), el("span",{text:bd.body})));
+    if(bd.onGo) bar.append(el("button",{class:"bpgo", type:"button", text:bd.action || "켜기",
+      onclick:()=>{ try{ bd.onGo(); }catch(e){ showToast("실패: "+e.message); } }}));
+    bar.append(el("button",{class:"bpx", type:"button", "aria-label":"닫기", text:"✕",
+      onclick:()=>{ setBanner(bk, null); }}));
+    wrap.append(bar);
+  }
   if(!togo){
     const y = doneYesterday();
     const rest = d.week.length || d.loose.length;
@@ -4410,6 +4447,11 @@ function maybeBrief(){
   briefTried = true;
   openBrief();
 }
+
+/* 시험용 틈. 주소에 ?test=1 을 붙였을 때만 열린다. 띠가 브리핑에 가려
+   안 눌리는 것 같은 일은 **눌러 봐야** 잡힌다. 평소에는 아무것도 안 내놓는다. */
+try{ if(/[?&]test=1/.test(location.search))
+  window.__ttw = {setBanner, openBrief, closeBrief, isBriefOn:()=>briefOn}; }catch(_){}
 
 /* ───────── 알림과 날짜 넘김 ───────── */
 let fired = new Set(LS.get(K.fired,[]));

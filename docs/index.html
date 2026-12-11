@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>떠 있는 투두 — 프로그램 설명서</title>
+<meta name="claude:search" content="데스크톱에 상시로 떠 있는 한국어 할 일 위젯 '떠 있는 투두'의 전체 소개서입니다. 화면 구성, 한 줄 입력과 말로 입력, 오늘 브리핑, 남에게서 받을 것을 추적하고 독촉문을 만드는 기능, 3단 세부일정, 찾기와 백업, 설치 방법, 데이터 보관 방식, 다른 할 일 앱과의 차이를 실제 화면 사진과 표로 설명합니다. 기관 담당자와 구매 검토자가 읽는 제품 설명서이자 도입 안내서입니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+:root{
+  --bg:#F3F2EE; --surface:#FFFFFF; --ink:#161A17; --sink:#1E221E;
+  --muted:#5C615A; --acc:#15543A; --acc2:#8A5410;
+  --line:#DCDAD3; --line2:#EAE8E2; --mat:#131513;
+  --w:760px;
+  --fs:16.5px;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",sans-serif;
+  font-size:var(--fs); line-height:1.72; letter-spacing:-.01em;
+  font-feature-settings:"tnum" 0;
+}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--acc);text-underline-offset:3px}
+
+/* 읽는 자리 전진 표시 — 2px, 반복 없음 */
+#bar{position:fixed;top:0;left:0;height:2px;background:var(--acc);width:0;z-index:50}
+
+/* ── 왼쪽 차례 ── */
+.idx{display:none}
+@media(min-width:1080px){
+  .idx{
+    display:block; position:fixed; top:0; left:0; width:252px; height:100vh;
+    padding:40px 22px 40px 40px; overflow-y:auto;
+    border-right:1px solid var(--line); background:var(--bg);
+  }
+  .idx b{display:block;font-size:12.5px;letter-spacing:.06em;color:var(--acc2);font-family:var(--mono);margin-bottom:14px}
+  .idx a{display:block;padding:4.5px 0;font-size:13.5px;line-height:1.45;color:var(--muted);text-decoration:none;border-left:2px solid transparent;padding-left:10px;margin-left:-10px}
+  .idx a:hover{color:var(--ink)}
+  .idx a.on{color:var(--acc);border-left-color:var(--acc);font-weight:600}
+  .idx a i{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--line);margin-right:7px}
+  .idx a.on i{color:var(--acc)}
+  body{padding-left:252px}
+}
+main{max-width:var(--w);margin:0;padding:0 24px 120px}
+@media(min-width:1080px){ main{padding-left:72px;padding-right:40px} }
+
+/* ── 표지 ── */
+.cover{max-width:var(--w);padding:64px 24px 0}
+@media(min-width:1080px){ .cover{padding:88px 40px 0 72px} }
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--acc2);margin:0 0 20px}
+h1{font-size:clamp(31px,6vw,46px);line-height:1.22;letter-spacing:-.035em;margin:0 0 6px;font-weight:800}
+.sub{font-size:clamp(17px,2.6vw,20px);color:var(--acc);font-weight:600;margin:0 0 26px;letter-spacing:-.02em}
+.cover p.def{font-size:17.5px;color:var(--sink);margin:0 0 36px;max-width:640px}
+.facts{display:grid;grid-template-columns:1fr;border-top:1px solid var(--line);margin:0 0 40px}
+@media(min-width:620px){ .facts{grid-template-columns:1fr 1fr} }
+.facts div{border-bottom:1px solid var(--line);padding:16px 0 15px}
+@media(min-width:620px){ .facts div:nth-child(odd){padding-right:28px;border-right:1px solid var(--line)} .facts div:nth-child(even){padding-left:28px} }
+.facts dt{font-size:13px;color:var(--acc2);font-weight:700;margin:0 0 3px;letter-spacing:.01em}
+.facts dd{margin:0;font-size:15px;color:var(--sink);line-height:1.6}
+.toc{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 72px}
+.toc a{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--surface)}
+.toc a:hover{border-color:var(--acc);color:var(--acc)}
+@media(min-width:1080px){ .toc{display:none} }
+
+/* ── 절 ── */
+section{padding:52px 0 0;scroll-margin-top:28px}
+section+section{border-top:1px solid var(--line2);margin-top:52px}
+.num{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--acc2);margin:0 0 12px;display:flex;align-items:center;gap:12px}
+.num::after{content:"";height:1px;flex:1;background:var(--line);max-width:52px}
+h2{font-size:clamp(23px,4vw,29px);line-height:1.34;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
+h3{font-size:18.5px;line-height:1.45;letter-spacing:-.025em;margin:36px 0 10px;font-weight:700}
+h4{font-size:15.5px;margin:24px 0 6px;font-weight:700;color:var(--sink)}
+p{margin:0 0 15px}
+.lead{font-size:17.5px;color:var(--sink);margin-bottom:22px}
+ul,ol{margin:0 0 16px;padding-left:19px}
+li{margin:0 0 7px}
+li::marker{color:var(--acc2)}
+strong{font-weight:700}
+em{font-style:normal;background:linear-gradient(transparent 62%,#D9E7DE 62%);padding:0 1px}
+code{font-family:var(--mono);font-size:.88em;background:var(--line2);padding:1.5px 5px;border-radius:4px}
+.muted{color:var(--muted)}
+small{font-size:13.5px;color:var(--muted);line-height:1.6;display:block}
+
+/* ── 표 ── */
+.tw{overflow-x:auto;margin:0 0 20px;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:14.8px;min-width:440px}
+th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.55}
+th{font-weight:700;font-size:13px;color:var(--acc);border-bottom:1.5px solid var(--acc);white-space:nowrap}
+td:first-child{white-space:nowrap;font-weight:600;color:var(--sink)}
+table.free td:first-child{white-space:normal}
+td b{color:var(--acc);font-weight:700}
+.yes{color:var(--acc);font-weight:700}
+.no{color:var(--muted)}
+table.cmp td{font-size:14px}
+table.cmp td:first-child{white-space:normal}
+table.cmp th:first-child{width:38%}
+
+/* ── 화면 사진 ── */
+figure{margin:24px 0 26px}
+.shot{background:var(--mat);border-radius:16px;padding:13px;box-shadow:0 1px 2px rgba(20,24,20,.06),0 22px 44px -28px rgba(20,24,20,.55)}
+.shot img{border-radius:9px}
+figure.pair{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:640px){ figure.pair{grid-template-columns:1fr 1fr;align-items:start;gap:22px} }
+@media(min-width:1080px){
+  figure.pair,figure.bleed{width:calc(100% + 168px)}
+  figure.pair{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+}
+figcaption{font-size:13.5px;color:var(--muted);margin-top:11px;line-height:1.6}
+figcaption b{color:var(--sink);font-weight:700}
+
+/* ── 상자 ── */
+.note{border-left:3px solid var(--acc);background:var(--surface);padding:15px 18px;margin:22px 0;border-radius:0 8px 8px 0}
+.note p:last-child{margin-bottom:0}
+.note b{color:var(--acc)}
+.limit{border-left:3px solid var(--acc2);background:var(--surface);padding:15px 18px;margin:22px 0;border-radius:0 8px 8px 0}
+.limit b{color:var(--acc2)}
+.limit p:last-child{margin-bottom:0}
+.cards{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:22px 0}
+@media(min-width:620px){ .cards{grid-template-columns:1fr 1fr} }
+.cards > div{background:var(--surface);padding:17px 19px}
+.cards h4{margin:0 0 5px;font-size:15px;color:var(--acc)}
+.cards p{margin:0;font-size:14.5px;color:var(--sink);line-height:1.62}
+
+/* ── 단계 ── */
+ol.steps{list-style:none;padding:0;counter-reset:s;margin:22px 0}
+ol.steps li{counter-increment:s;padding:0 0 18px 42px;position:relative;margin:0}
+ol.steps li::before{
+  content:counter(s);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;
+  background:var(--acc);color:#fff;font-family:var(--mono);font-size:12.5px;display:grid;place-items:center;font-weight:600;
+}
+ol.steps li b{display:block;margin-bottom:2px;font-size:16px}
+ol.steps li span{font-size:14.8px;color:var(--muted);line-height:1.6}
+
+/* ── 코드 ── */
+.code{position:relative;background:var(--mat);color:#DCE3DC;border-radius:10px;padding:17px 19px;margin:18px 0;overflow-x:auto}
+.code pre{margin:0;font-family:var(--mono);font-size:12.9px;line-height:1.8;white-space:pre}
+.code .k{color:#8FD3AE}
+.copy{position:absolute;top:11px;right:11px;background:rgba(255,255,255,.1);color:#DCE3DC;border:1px solid rgba(255,255,255,.18);border-radius:6px;font-size:12px;padding:4px 10px;cursor:pointer;font-family:inherit}
+.copy:hover{background:rgba(255,255,255,.2)}
+
+kbd{font-family:var(--mono);font-size:12.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--surface);color:var(--sink);white-space:nowrap}
+
+footer{max-width:var(--w);padding:0 24px 80px;color:var(--muted);font-size:14px}
+@media(min-width:1080px){ footer{padding-left:72px} }
+footer hr{border:0;border-top:1px solid var(--line);margin:0 0 24px}
+footer a{font-weight:600}
+
+/* ── 들어올 때 한 번. 반복 없음 ── */
+.rise{opacity:0;transform:translateY(12px);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.7,.3,1)}
+.rise.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){
+  .rise{opacity:1;transform:none;transition:none}
+  #bar{display:none}
+  *{scroll-behavior:auto!important}
+}
+
+@media print{
+  :root{--bg:#fff;--surface:#fff;--line:#bbb;--line2:#ddd}
+  #bar,.idx,.toc,.copy{display:none!important}
+  body{padding-left:0;font-size:10.5pt}
+  main,.cover,footer{max-width:none;padding-left:0;padding-right:0}
+  .shot{box-shadow:none;background:#eee;padding:6px}
+  section{break-inside:avoid-page;padding-top:22px}
+  figure,table,.note,.limit,.cards{break-inside:avoid}
+  .rise{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+
+<nav class="idx" aria-label="차례">
+  <b>차례</b>
+  <a href="#why"><i>01</i>왜 만들었나</a>
+  <a href="#map"><i>02</i>한눈에 보기</a>
+  <a href="#screen"><i>03</i>세 가지 화면</a>
+  <a href="#input"><i>04</i>한 줄로 적는다</a>
+  <a href="#brief"><i>05</i>오늘 브리핑</a>
+  <a href="#wait"><i>06</i>기다리는 중</a>
+  <a href="#chase"><i>07</i>받아내기</a>
+  <a href="#steps"><i>08</i>결과와 세부일정</a>
+  <a href="#count"><i>09</i>진척 — 개수 칸</a>
+  <a href="#find"><i>10</i>찾기 · 백업 · 보관</a>
+  <a href="#ping"><i>11</i>알림과 가리기</a>
+  <a href="#ai"><i>12</i>AI 연동</a>
+  <a href="#install"><i>13</i>설치와 환경</a>
+  <a href="#data"><i>14</i>데이터와 보안</a>
+  <a href="#compare"><i>15</i>다른 도구와 견주면</a>
+  <a href="#cannot"><i>16</i>못 하는 것</a>
+  <a href="#adopt"><i>17</i>도입 절차</a>
+  <a href="#ref"><i>18</i>단축키 · 사양</a>
+</nav>
+
+<header class="cover">
+  <p class="eyebrow">프로그램 설명서 · v36 · 2026.12</p>
+  <h1>떠 있는 투두</h1>
+  <p class="sub">책상 위에서 사라지지 않는 할 일 창</p>
+  <p class="def">
+    화면 구석에 항상 떠 있는 작은 창입니다. 할 일을 한 줄로 적고, 하루가 시작되면 오늘 할 일을
+    먼저 보여 주고, <em>남이 주기로 한 것</em>까지 같은 목록에서 추적합니다. 브라우저에서 바로 열어
+    쓸 수 있고, 데스크톱 앱으로 설치하면 다른 프로그램 위에 떠 있는 위젯이 됩니다.
+  </p>
+
+  <dl class="facts">
+    <div><dt>설치형 플로팅 위젯</dt><dd>다른 창 위에 항상 떠 있고, 전역 단축키로 어디서든 불러냅니다. 접으면 제목줄만 남습니다.</dd></div>
+    <div><dt>한국어를 알아듣는 한 줄 입력</dt><dd>“내일 오후 3시 기관 보고서” 한 줄이면 갈래·기한·시각이 함께 잡힙니다. 말로도 됩니다.</dd></div>
+    <div><dt>받을 것까지 관리</dt><dd>입금·회신·승인·납품처럼 남이 주기로 한 것을 따로 세고, 독촉 문구를 3단계로 만들어 줍니다.</dd></div>
+    <div><dt>데이터는 쓰는 사람 것</dt><dd>JSON·CSV로 언제든 통째로 내보냅니다. 외부 서버로 보내는 곳이 없습니다.</dd></div>
+  </dl>
+
+  <div class="toc">
+    <a href="#why">왜 만들었나</a><a href="#map">한눈에</a><a href="#screen">화면</a>
+    <a href="#input">한 줄 입력</a><a href="#brief">브리핑</a><a href="#wait">기다리는 중</a>
+    <a href="#chase">받아내기</a><a href="#steps">세부일정</a><a href="#count">개수 칸</a>
+    <a href="#find">찾기·백업</a><a href="#ping">알림</a><a href="#ai">AI 연동</a>
+    <a href="#install">설치</a><a href="#data">보안</a><a href="#compare">비교</a>
+    <a href="#cannot">못 하는 것</a><a href="#adopt">도입</a><a href="#ref">단축키</a>
+  </div>
+</header>
+
+<main>
+
+<section id="why" class="rise">
+  <p class="num">01</p>
+  <h2>할 일 목록은 왜 늘 실패하는가</h2>
+  <p class="lead">
+    할 일 앱이 모자라서 일이 밀리는 경우는 드뭅니다. 밀리는 자리는 거의 언제나 세 군데로 정해져 있고,
+    이 프로그램은 그 세 군데만 집중해서 막습니다.
+  </p>
+
+  <h3>첫째 — 목록을 열지 않습니다</h3>
+  <p>
+    적어 두기는 하는데 열지를 않습니다. 앱을 켜야 보이는 목록은 안 켜면 없는 것과 같습니다.
+    그래서 이 프로그램은 <em>닫지 않고 띄워 두는 창</em>으로 만들었습니다. 작업 중인 화면 옆에 계속
+    붙어 있고, 접어도 제목줄은 남습니다. 거기에 더해 그날 컴퓨터를 처음 켜면
+    <strong>오늘 할 일을 먼저 펼쳐</strong> 보여 줍니다.
+  </p>
+
+  <h3>둘째 — 남이 주기로 한 것이 목록에서 사라집니다</h3>
+  <p>
+    입금, 회신, 승인, 서명, 납품, 샘플 확인. 공은 내 손을 떠났으니 ‘내 할 일’이 아니고,
+    그래서 목록에서 지워지고, 지워졌으니 잊습니다. 정작 일이 틀어지는 건 대부분 여기입니다.
+    이 프로그램에는 <strong>기다리는 중</strong>이라는 칸이 처음부터 들어 있습니다.
+    사용자가 라벨을 만들어 붙이는 방식이 아니라, 문장에서 자동으로 가려냅니다.
+  </p>
+
+  <h3>셋째 — 끝낸 다음이 안 남습니다</h3>
+  <p>
+    “확인했음”에 체크하는 순간 그 일은 사라집니다. 그런데 정작 중요한 건
+    <em>확인한 결과가 무엇이었고, 언제 확정되느냐</em>입니다. 이 프로그램은 체크할 때
+    결과를 한 줄 적게 하고, 확정될 날짜를 달아 두면 그날 다시 올라옵니다.
+  </p>
+
+  <div class="note">
+    <p><b>설계 원칙 한 줄.</b> 기능을 늘리는 대신, <strong>적는 칸 하나와 보이는 창 하나</strong>로
+    모든 조작이 끝나게 만들었습니다. 새 항목을 만드는 칸, 명령을 내리는 칸, 말로 입력하는 칸이
+    전부 같은 칸입니다. 배워야 할 화면이 없습니다.</p>
+  </div>
+</section>
+
+<section id="map" class="rise">
+  <p class="num">02</p>
+  <h2>한눈에 보기 — 기능 지도</h2>
+  <p class="lead">전체 기능은 일곱 묶음입니다. 각 항목은 아래 절에서 화면과 함께 설명합니다.</p>
+
+  <div class="tw">
+  <table class="free">
+    <thead><tr><th>묶음</th><th>들어 있는 것</th></tr></thead>
+    <tbody>
+      <tr><td>적기</td><td>한 줄 입력(갈래·기한·시각·우선순위 자동 인식) · 말로 입력 · 입력 미리보기 · 명령어(빼기/끝내기/미루기/갈래 이동/고정/일괄 정리) · 전부 되돌리기</td></tr>
+      <tr><td>보기</td><td>네 갈래(루틴·해야·하고싶·목표) · 오늘 브리핑 · 주간 날짜 판 · 끌어놓기로 날짜 잡기 · 오늘 할 것만 보기 · 촘촘하게 보기</td></tr>
+      <tr><td>받을 것</td><td>기다리는 중 칸 · 사람·금액 인식 · 지남 표시 · 받아내기(독촉문 3단계 자동 작성) · 독촉 횟수 기록 · 보냈음 처리 후 자동 재등장</td></tr>
+      <tr><td>진척</td><td>세부일정 3단 중첩 · 부모·자식 완료 동기화 · 개수 칸(N/M)과 차오르는 게이지 · 개수 기록 · 확인 결과와 확정 예정일</td></tr>
+      <tr><td>되찾기</td><td>찾기(제목·메모·결과·세부·사람·금액) · 초성 검색 · 띄어쓰기 무시 · 30일 지난 것 보관 · 보관한 것도 검색됨</td></tr>
+      <tr><td>알림</td><td>다시 볼 날 알림(하루 한 번 묶음) · 메뉴바/트레이 아이콘과 배지 · 브리핑에서 이미 봤으면 울리지 않음</td></tr>
+      <tr><td>지키기</td><td>가리기(어깨 너머의 눈) · JSON 전체 백업 · CSV 내보내기 · 백업에서 되살리기(기기 간 안전 병합)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="screen" class="rise">
+  <p class="num">03</p>
+  <h2>세 가지 화면 — 창 너비가 결정합니다</h2>
+  <p class="lead">
+    모드를 고르는 설정이 없습니다. 창을 줄이면 위젯이 되고, 넓히면 주간 판이 열리고,
+    휴대폰에서 열면 손가락 크기에 맞춰집니다. 같은 데이터, 같은 주소입니다.
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>창 너비</th><th>화면</th><th>쓰는 자리</th></tr></thead>
+    <tbody>
+      <tr><td>660px 미만</td><td>위젯 한 칸</td><td>작업 화면 옆에 상시로 띄워 두는 기본 모습</td></tr>
+      <tr><td>660px 이상</td><td>왼쪽 갈래 + 오른쪽 주간 날짜 판</td><td>주 단위로 일정을 배치하고 옮길 때</td></tr>
+      <tr><td>1040px 이상</td><td>날짜 칸이 2열로 펼쳐짐</td><td>넓은 모니터에서 한 주를 통째로 볼 때</td></tr>
+      <tr><td>휴대폰</td><td>터치용 한 칸</td><td>이동 중에 확인하고 적을 때</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <figure>
+    <div class="shot"><img src="shots/widget.png" alt="위젯 모습. 위에 날짜와 남은 개수, 아래로 기다리는 중 칸과 루틴, 해야 하는 일 목록이 보인다." width="808" height="1400" loading="lazy"></div>
+    <figcaption><b>위젯 모드.</b> 맨 위는 오늘 날짜와 남은 개수, 바로 아래가 적는 칸입니다.
+    그다음이 <b>기다리는 중</b> — 남이 주기로 한 것이 가장 위에 옵니다. 지난 것은 빨갛게,
+    각 줄에는 ‘받았음’과 ‘독촉’ 단추가 붙습니다. 아래로 루틴, 해야 하는 일이 이어지고
+    개수가 있는 일은 게이지가 찹니다.</figcaption>
+  </figure>
+
+  <figure class="bleed">
+    <div class="shot"><img src="shots/wide.png" alt="넓은 창. 왼쪽은 갈래별 목록, 오른쪽은 주간 날짜 판." width="2240" height="1440" loading="lazy"></div>
+    <figcaption><b>넓은 창.</b> 왼쪽은 <b>무엇을</b>(갈래별), 오른쪽은 <b>언제</b>(날짜별)입니다.
+    같은 데이터를 두 각도로 보는 것이고, 왼쪽 줄을 오른쪽 날짜 칸으로 끌어다 놓으면 그날로 기한이 잡힙니다.
+    밀린 것은 맨 위 상자에 따로 모이고 <b>오늘로 당기기</b> 한 번으로 전부 옮겨집니다.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="shot" style="max-width:360px"><img src="shots/phone.png" alt="휴대폰 화면. 같은 목록이 손가락 크기 단추로 세로 배치되어 있다." width="1082" height="2202" loading="lazy"></div>
+    <figcaption><b>휴대폰.</b> 같은 주소를 휴대폰 브라우저에서 열면 됩니다. 단추는 최소 44px로 커지고,
+    단추가 겹치면 아래로 흐릅니다. 홈 화면에 추가해 두면 앱처럼 열립니다.</figcaption>
+  </figure>
+</section>
+
+<section id="input" class="rise">
+  <p class="num">04</p>
+  <h2>적는 칸이 곧 명령 칸입니다</h2>
+  <p class="lead">
+    메뉴도, 날짜 고르는 달력도, 갈래 고르는 드롭다운도 없습니다. 생각나는 대로 한 줄 쓰면
+    프로그램이 뜻을 나눠 가집니다. 지우기·끝내기·미루기도 같은 칸에 한국어 어순 그대로 씁니다.
+  </p>
+
+  <h3>적으면 알아듣는 말</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>이렇게 쓰면</th><th>이렇게 잡힙니다</th></tr></thead>
+    <tbody>
+      <tr><td>매일 · 평일 · 주말 · 매주 월수금</td><td>루틴으로 넣고 반복 주기를 잡습니다</td></tr>
+      <tr><td>오늘 · 내일 · 모레 · 금요일 · 다음주 화요일</td><td>기한</td></tr>
+      <tr><td>12/24 · 1월 3일</td><td>기한</td></tr>
+      <tr><td>9시 · 오후 3시 · 14:30 · 9시 30분</td><td>알림 시각</td></tr>
+      <tr><td>! · !! · !!! · 중요 · 급함</td><td>우선순위 1·2·3단계</td></tr>
+      <tr><td>#루틴 · #해야 · #하고싶 · #목표</td><td>갈래를 못 박습니다</td></tr>
+      <tr><td>50장 · 7개 · 3건</td><td>개수 칸을 만듭니다 (0/50장)</td></tr>
+      <tr><td>박대리<b>한테서</b> 견적서</td><td>기다리는 중으로 넣고 ‘박대리’를 사람 칩으로 뗍니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><small>뽑아낸 말은 제목에서 빼 줍니다. “내일 오후 3시 기관 보고서 초안”이라고 쓰면
+  제목은 ‘기관 보고서 초안’, 기한은 내일, 알림은 15시가 됩니다. 주 기준은 월요일 시작입니다.</small></p>
+
+  <h3>같은 칸에서 내리는 명령</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>치거나 말하면</th><th>하는 일</th></tr></thead>
+    <tbody>
+      <tr><td>정산 빼줘 / 지워 / 삭제</td><td>항목을 뺍니다</td></tr>
+      <tr><td>샘플 확인 끝냈어 / 다 했어 / 완료</td><td>끝낸 것으로 바꿉니다</td></tr>
+      <tr><td>정산 되살려 / 안 했어</td><td>다시 열어 둡니다</td></tr>
+      <tr><td>모바일 점검 금요일로 / 내일로 미뤄</td><td>기한을 옮깁니다</td></tr>
+      <tr><td>러닝 루틴으로 / 베타 목표로 옮겨</td><td>갈래를 바꿉니다</td></tr>
+      <tr><td>정산 고정 / 고정 해제</td><td>맨 위에 붙입니다</td></tr>
+      <tr><td>끝낸 거 다 지워 / 완료 정리</td><td>완료 항목을 한꺼번에 정리합니다</td></tr>
+      <tr><td>위시켓 7개로 바꿔 / 개수 칸 없애줘</td><td>개수 칸을 고칩니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="cards">
+    <div><h4>제목 일부만 말해도 됩니다</h4><p>비슷한 게 여럿이면 지우지 않고 <strong>후보를 띄워 고르게</strong> 합니다. “이거 지워”처럼 지시어를 쓰면 마지막으로 건드린 항목이 대상입니다.</p></div>
+    <div><h4>실행 전에 먼저 보여 줍니다</h4><p>엔터를 누르기 전에 입력 미리보기가 “무엇이 어떻게 바뀌는지”를 한 줄로 알려 줍니다. 잘못 알아들은 것은 치기 전에 보입니다.</p></div>
+    <div><h4>전부 되돌아갑니다</h4><p><kbd>⌘Z</kbd> 또는 알림의 ‘되돌리기’로 되돌립니다. 완료 일괄 정리처럼 여러 건을 한꺼번에 바꾼 것도 <strong>한 번에</strong> 되돌아갑니다.</p></div>
+    <div><h4>말로도 됩니다</h4><p>적는 칸 오른쪽 마이크를 누르고 말한 뒤 다시 누르면 그대로 실행됩니다. 추가뿐 아니라 명령도 음성으로 됩니다.</p></div>
+  </div>
+
+  <h3>있던 일에 날짜만 얹기</h3>
+  <p>
+    “착용컷 샘플 뽑기”를 날짜 없이 적어 뒀다가 나중에 “착용컷 샘플 금요일”이라고 쓰면,
+    새 줄을 만들지 않고 <strong>있던 줄에 금요일을 얹습니다.</strong> 제목이 얼마나 겹치는지를 점수로 재서
+    확실할 때만 바로 붙이고, 애매하면 <strong>어느 줄에 붙일지 묻습니다.</strong>
+    새로 만들고 싶으면 앞에 <code>+</code>를 붙입니다.
+  </p>
+</section>
+
+<section id="brief" class="rise">
+  <p class="num">05</p>
+  <h2>오늘 브리핑 — 켜면 먼저 보여 줍니다</h2>
+  <p class="lead">
+    그날 처음 열면 창 전체에 오늘 할 일이 펼쳐집니다. 하루에 한 번만 뜹니다.
+    닫으면 평소 목록으로 돌아가고, 다시 보고 싶으면 <kbd>⌘B</kbd>로 언제든 엽니다.
+  </p>
+
+  <figure>
+    <div class="shot" style="max-width:420px"><img src="shots/brief.png" alt="오늘 브리핑 화면. 지난 것, 오늘, 받아야 할 것, 이번 주 순서로 묶여 있다." width="840" height="1520" loading="lazy"></div>
+    <figcaption><b>순서가 전부입니다.</b> 기한이 지난 일 → 오늘 → 받아야 할 것 → 이번 주 → 날짜를 안 잡은 일.
+    읽는 순서가 곧 처리해야 할 순서가 되도록 묶었습니다. 맨 아래 단추를 누르면 목록으로 들어갑니다.</figcaption>
+  </figure>
+
+  <ul>
+    <li><strong>받아야 할 것이 브리핑 안에 같이 옵니다.</strong> 내가 할 일만 보여 주는 아침 요약은 반쪽입니다. 오늘까지 받기로 한 것, 이미 지난 것이 같은 화면에 올라오고 그 자리에서 바로 독촉문을 열 수 있습니다.</li>
+    <li><strong>빈 브리핑은 띄우지 않습니다.</strong> 할 일이 하나도 없는데 “오늘 할 일 없음”을 띄우는 건 거짓말에 가깝습니다. 항목이 있을 때만 엽니다.</li>
+    <li><strong>기기마다 따로 셉니다.</strong> ‘오늘 한 번 봤다’는 기록은 그 기기에만 남습니다. 회사 컴퓨터에서 봤다고 집 컴퓨터에서 안 뜨는 일이 없습니다.</li>
+    <li><strong>휴대폰에서도 같습니다.</strong> 아침에 휴대폰으로 열면 같은 브리핑이 손가락 크기로 뜹니다.</li>
+  </ul>
+</section>
+
+<section id="wait" class="rise">
+  <p class="num">06</p>
+  <h2>기다리는 중 — 남이 주기로 한 것</h2>
+  <p class="lead">
+    이 프로그램이 다른 할 일 앱과 가장 크게 갈리는 지점입니다.
+    대부분의 앱에서 ‘대기 중’은 사용자가 직접 만들어 붙이는 <strong>라벨</strong>입니다.
+    여기서는 입력 문장에서 자동으로 가려내는 <strong>내장 상태</strong>입니다.
+  </p>
+
+  <h3>어떻게 들어가나</h3>
+  <div class="tw">
+  <table class="free">
+    <thead><tr><th>경로</th><th>예</th></tr></thead>
+    <tbody>
+      <tr><td>조사로 가려냄</td><td>“박대리<b>한테서</b> 견적서”, “교육청<b>으로부터</b> 승인” → 방향이 이미 나에게로 오는 것이므로 기다리는 일</td></tr>
+      <tr><td>낱말로 가려냄</td><td>“이사무장<b>에게</b> 용역비 <b>입금 기다림</b>” → ‘에게’는 내가 보내는 것일 수도 있어, 기다리는 낱말이 함께 있을 때만 사람을 뗍니다</td></tr>
+      <tr><td>세부일정의 결과</td><td>세부 항목에 결과를 적고 <b>확정될 날</b>을 달면 그 줄이 기다리는 칸에 올라옵니다</td></tr>
+      <tr><td>손으로</td><td>줄의 ⋯ 판에서 ‘기다림’으로 돌립니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><small>조사 하나를 구분하지 않으면 실제 목록의 절반이 잘못 분류됩니다. “김간사에게 문자하기”는
+  명백히 내 할 일이지, 기다리는 일이 아닙니다.</small></p>
+
+  <h3>줄에 무엇이 보이나</h3>
+  <ul>
+    <li><strong>누구에게서</strong> — 이름을 칩으로 따로 답니다. 제목에서는 빼서 같은 말이 두 번 나오지 않습니다.</li>
+    <li><strong>얼마</strong> — 금액을 인식해 칩으로 답니다. (2,400,000원)</li>
+    <li><strong>며칠 지났나</strong> — ‘3일 지남’을 빨갛게 보여 줍니다. 아직 안 된 것은 ‘D-2’로 보여 줍니다.</li>
+    <li><strong>몇 번 독촉했나</strong> — ‘독촉 2회 · 12/7’처럼 마지막으로 재촉한 날까지 남습니다.</li>
+    <li><strong>받았음</strong> — 한 번 누르면 기다림이 풀리고 그 일이 완료로 넘어갑니다.</li>
+  </ul>
+
+  <div class="note">
+    <p><b>세는 데서는 뺍니다.</b> 기다리는 일은 내가 오늘 할 수 있는 일이 아니므로
+    ‘남은 4/5’ 같은 오늘 할 일 개수에는 넣지 않습니다. 내가 못 하는 일 때문에 숫자가 안 줄어들면
+    그 숫자를 믿지 않게 됩니다.</p>
+  </div>
+</section>
+
+<section id="chase" class="rise">
+  <p class="num">07</p>
+  <h2>받아내기 — 독촉문을 대신 써 드립니다</h2>
+  <p class="lead">
+    세어 두기만 해서는 못 받습니다. 사람들이 독촉을 못 하는 이유는 대개
+    <strong>뭐라고 써야 할지 몰라서</strong>입니다. 그래서 바로 복사해 보낼 문장을 만들어 둡니다.
+  </p>
+
+  <figure>
+    <div class="shot" style="max-width:420px"><img src="shots/chase.png" alt="받아내기 판. 상황과 단계를 고르면 독촉 문구가 완성되어 있다." width="840" height="1520" loading="lazy"></div>
+    <figcaption><b>받아내기 판.</b> 위에서 상황(일반·입금·회신·승인·납품)을 고르고,
+    아래에서 몇 차인지를 고르면 문구가 완성되어 있습니다. 왜 이 단계인지도 한 줄로 적어 둡니다.
+    복사해서 메일이나 메신저에 붙이면 끝입니다.</figcaption>
+  </figure>
+
+  <h3>세 단계로 올립니다</h3>
+  <ol class="steps">
+    <li><b>1차 — 가볍게 묻습니다</b><span>관계를 상하지 않는 선에서 상황만 확인합니다. 대부분 여기서 옵니다.</span></li>
+    <li><b>2차 — 날짜를 못 박습니다</b><span>“12/14까지 답을 못 받으면 제 판단으로 진행하겠습니다.” 막연한 재촉이 아니라 기한을 만듭니다.</span></li>
+    <li><b>3차 — 안 오면 어떻게 할지 적습니다</b><span>실제로 받아내는 문장은 이 한 줄입니다. 2번 물었는데 안 왔다면 다음 행동을 알려야 움직입니다.</span></li>
+  </ol>
+
+  <p>
+    몇 차를 쓸지는 <strong>독촉 횟수와 지난 날수를 보고 프로그램이 먼저 골라</strong> 둡니다.
+    원하면 바꿀 수 있고, ‘한 줄’을 고르면 메신저용 짧은 문장이 나옵니다.
+    Claude 연동이 켜져 있으면 그 건의 실제 사정에 맞춰 문구를 다시 쓸 수도 있습니다.
+    (없는 사실을 지어 넣지 못하도록 막아 두었습니다.)
+  </p>
+
+  <div class="note">
+    <p><b>보냈음을 누르면 목록이 저절로 비고, 저절로 다시 찹니다.</b>
+    독촉 횟수가 1 오르고 다시 볼 날이 사흘 뒤로 밀립니다. 그래서 오늘 할 일에서는 사라지고,
+    사흘 뒤 다시 올라옵니다. 기억해 둘 필요가 없습니다.</p>
+  </div>
+</section>
+
+<section id="steps" class="rise">
+  <p class="num">08</p>
+  <h2>세부일정과 ‘확인한 결과’</h2>
+  <p class="lead">
+    큰일은 쪼개야 움직입니다. 그런데 쪼갠 것도 또 쪼개집니다.
+    이 프로그램은 세부일정을 <strong>3단까지</strong> 품고, 각 줄에 결과를 적을 수 있습니다.
+  </p>
+
+  <figure>
+    <div class="shot" style="max-width:400px"><img src="shots/nest.png" alt="세부일정이 3단으로 들어간 모습. 각 단마다 완료 개수가 표시된다." width="800" height="1200" loading="lazy"></div>
+    <figcaption><b>세부 안의 세부.</b> ‘결제 프로그램 붙이기’ 아래에 포트원 결제·인앱결제가 있고,
+    그 안에 또 가맹점 신청·카드 연동·애플 심사가 들어갑니다. 줄마다 <b>1/3</b>처럼 안쪽 진척이 붙고,
+    안쪽을 다 채우면 바깥 줄이 저절로 닫힙니다.</figcaption>
+  </figure>
+
+  <h3>부모의 완료는 자식이 정합니다</h3>
+  <ul>
+    <li>안쪽을 전부 채우면 바깥 줄이 <strong>자동으로</strong> 완료됩니다. 손으로 두 번 체크할 필요가 없습니다.</li>
+    <li>바깥 줄을 누르면 그 아래 전부가 한꺼번에 켜지고, 다시 누르면 한꺼번에 꺼집니다.</li>
+    <li>맨 위 줄까지 다 차면 그 일 자체가 완료로 넘어갑니다.</li>
+    <li>깊이는 3단까지입니다. 그보다 깊어지면 그건 세부가 아니라 <strong>별개의 일</strong>입니다.</li>
+  </ul>
+
+  <h3>확인은 끝이 아니라 결과입니다</h3>
+  <p>
+    ‘샘플 확인’에 체크하면 그 일은 사라집니다. 그런데 남아야 할 것은
+    <em>무엇을 확인했고, 그래서 어떻게 되었나</em>입니다. 그래서 체크할 때 결과를 한 줄 적을 수 있고,
+    아직 확정 전이면 <strong>확정될 날짜</strong>를 달 수 있습니다.
+  </p>
+  <div class="cards">
+    <div><h4>결과를 적으면 남습니다</h4><p>“심사 결과 기다림”처럼 적어 두면 줄 아래에 그대로 붙어 있고, 나중에 찾기로 다시 꺼낼 수 있습니다.</p></div>
+    <div><h4>확정될 날을 달면 돌아옵니다</h4><p>그날이 되면 그 줄이 <strong>기다리는 중</strong> 칸으로 올라오고, 브리핑과 알림에도 함께 실립니다.</p></div>
+  </div>
+</section>
+
+<section id="count" class="rise">
+  <p class="num">09</p>
+  <h2>진척 — 개수 칸과 차오르는 게이지</h2>
+  <p class="lead">
+    한 항목의 진척을 두 가지로 표현합니다. 세부일정이 있으면 그게 진척이고,
+    없고 숫자로 세는 일이면 <strong>개수</strong>가 진척입니다.
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th></th><th>개수 칸</th><th>세부일정</th></tr></thead>
+    <tbody>
+      <tr><td>언제 쓰나</td><td>같은 일을 N번 (샘플 50장 뽑기)</td><td>갈라져 나온 다른 일들 (카피·점검·배포)</td></tr>
+      <tr><td>생기는 법</td><td>제목에 숫자를 쓰면 자동 (“샘플 50장 뽑기”)</td><td>줄을 펼쳐 바로 적거나, 명령으로</td></tr>
+      <tr><td>조작</td><td>줄에서 <code>− 32/50장 +</code></td><td>줄에서 펼쳐 체크</td></tr>
+      <tr><td>남는 것</td><td>언제 몇 개 했는지 기록이 쌓입니다</td><td>각 줄의 결과와 확정 예정일</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <ul>
+    <li>줄 위에 가는 막대가 차오릅니다. 32/50이면 막대가 64%까지 찹니다.</li>
+    <li>개수 칸은 네 가지 경로로 만들어집니다 — 새로 적을 때 제목에서, 이미 있는 일에 “위시켓 10개”라고 얹을 때, 명령으로, ⋯ 판에서.</li>
+    <li>본체 체크박스를 누르면 칸이 가득 찹니다. 해제하면 <strong>마지막 하나만</strong> 되돌립니다. 전부 0으로 만들면 그동안의 기록이 날아가기 때문입니다.</li>
+  </ul>
+</section>
+
+<section id="find" class="rise">
+  <p class="num">10</p>
+  <h2>찾기 · 백업 · 보관</h2>
+
+  <h3>초성으로도 찾습니다</h3>
+  <figure class="pair">
+    <div class="shot"><img src="shots/find.png" alt="찾기 칸에 'ㄱㅈ'을 치자 결제 관련 항목들이 걸러진 화면." width="840" height="1240" loading="lazy"></div>
+    <div>
+      <p><kbd>⌘F</kbd>로 엽니다. 제목만이 아니라 <strong>메모 · 확인 결과 · 세부 · 세부의 결과 ·
+      사람 · 금액 · 개수 기록</strong>까지 전부 뒤집니다. “그때 뭐라고 했더라”를 찾는 것이
+      찾기의 절반이기 때문입니다.</p>
+      <ul>
+        <li><strong>띄어쓰기를 무시합니다.</strong> ‘요한복음강의’로 ‘요한복음 강의안’을 찾습니다.</li>
+        <li><strong>초성으로 찾습니다.</strong> ‘ㅇㅎㅂㅇ’으로 ‘요한복음’을 찾습니다. 한국어 앱이면서 이걸 하는 경우는 드뭅니다.</li>
+        <li>찾는 동안에는 <strong>끝낸 일과 보관한 것도</strong> 함께 나옵니다. 지난 결과를 찾으려면 그래야 합니다.</li>
+      </ul>
+    </div>
+  </figure>
+
+  <h3>데이터는 언제든 들고 나갈 수 있어야 합니다</h3>
+  <figure class="pair">
+    <div class="shot"><img src="shots/setting.png" alt="설정 판. 알림 설정과 내 데이터 백업 단추들이 보인다." width="840" height="1400" loading="lazy"></div>
+    <div>
+      <p>특정 앱에 데이터가 갇히면, 그 앱이 문을 닫거나 요금을 올릴 때 같이 묶입니다.
+      그래서 <strong>내보내기를 기본 기능으로</strong> 넣었습니다.</p>
+      <ul>
+        <li><strong>JSON 전체 백업</strong> — 하나도 잃지 않는 완전한 사본입니다.</li>
+        <li><strong>CSV 내보내기</strong> — 17칸짜리 표로, 엑셀에서 바로 열립니다. 세부일정은 단계별로 들여쓰기해 한 칸에 담깁니다.</li>
+        <li><strong>백업에서 되살리기</strong> — 같은 항목이면 <strong>더 늦게 고친 쪽</strong>을 남깁니다. 두 기기에서 따로 쓴 것을 합쳐도 안전합니다. 통째로 덮어쓰지 않습니다.</li>
+        <li><strong>보관</strong> — 끝낸 지 30일이 지난 것은 목록에서 치워 두되, 찾기로는 그대로 나옵니다. 지우는 건 무섭고 두면 쌓이기 때문입니다.</li>
+      </ul>
+    </div>
+  </figure>
+</section>
+
+<section id="ping" class="rise">
+  <p class="num">11</p>
+  <h2>알림, 그리고 가리기</h2>
+
+  <h3>다시 볼 날 알림 — 하루에 한 번, 묶어서</h3>
+  <p>
+    받기로 한 날이 되면 알려 줍니다. 다만 <strong>건마다 울리지 않습니다.</strong>
+    건별 알림은 처음 며칠은 유용하다가 결국 기능 자체를 꺼 버리게 만듭니다.
+    그래서 여러 건이어도 하루 한 번, 한 줄로 묶어서 알립니다.
+  </p>
+  <ul>
+    <li>알림 문구에는 <strong>가장 급한 한 건의 이름</strong>이 들어갑니다. 창을 열지 않고도 판단할 수 있어야 하기 때문입니다.</li>
+    <li>울리는 시각은 설정에서 고릅니다. (아침 6시 ~ 오후 1시)</li>
+    <li><strong>브리핑에서 이미 봤다면 그날은 울리지 않습니다.</strong> 같은 걸 두 번 알리지 않습니다.</li>
+    <li>데스크톱 앱이면 메뉴바/트레이 아이콘에도 숫자가 붙습니다. <code>오늘 할 일·받을 것</code> 두 숫자를 같이 보여 줍니다.</li>
+  </ul>
+
+  <div class="limit">
+    <p><b>솔직하게 적어 둡니다.</b> 지금은 <strong>창을 열어 둔 동안에만</strong> 알립니다.
+    브라우저와 휴대폰은 창이 닫혀 있으면 아무것도 울릴 수 없습니다. 그건 웹의 한계지 설정 문제가
+    아닙니다. 같은 문장이 프로그램 설정 화면에도 그대로 적혀 있습니다.</p>
+  </div>
+
+  <h3>가리기 — 어깨 너머의 눈</h3>
+  <p>
+    카페에서, 회의실 화면 공유에서, 옆자리에서. 할 일 목록에는 금액과 사람 이름이 들어 있습니다.
+    눈 아이콘을 누르면 민감한 줄이 가려지고, 잠깐 확인하고 싶을 때만 ‘엿보기’로 한 줄씩 엽니다.
+    <strong>가려진 항목은 알림 문구에도 이름과 금액이 나가지 않습니다</strong> — “가린 항목”으로만 나갑니다.
+  </p>
+</section>
+
+<section id="ai" class="rise">
+  <p class="num">12</p>
+  <h2>AI 연동 — 대화하던 자리에서 바로 쌓입니다</h2>
+  <p class="lead">
+    이 프로그램은 Claude 아티팩트로 돌아갑니다. 그래서 Claude와 일 얘기를 하다가
+    <strong>그 자리에서 할 일을 목록에 꽂아 넣을 수 있습니다.</strong>
+    회의록을 정리하다가, 견적을 검토하다가, 따로 옮겨 적지 않아도 됩니다.
+  </p>
+
+  <div class="code">
+    <button class="copy" type="button" data-copy>복사</button>
+    <pre><span class="k">떠 있는 투두 위젯에 할 일을 넣어줘.</span>
+아티팩트: https://claude.ai/artifact/Vycv5sM2wbFkrY98gYbWD8
+db_write 로 tasks/&lt;새 id&gt; 에 쓰고, 필드 규칙은 그 db 의 meta/schema 문서를 봐.
+lane 은 routine / must / want / goal 중에 골라줘.
+
+- 여기에 할 일을 적는다</pre>
+  </div>
+
+  <ul>
+    <li>넣은 항목은 위젯에 <strong>바로</strong> 나타납니다. 새로고침이 필요 없습니다.</li>
+    <li>반대로 Claude가 지금 목록을 읽을 수도 있습니다. “이번 주에 뭐가 밀렸지?”를 그대로 물을 수 있습니다.</li>
+    <li>받아내기 문구를 그 건의 실제 사정에 맞춰 다시 쓰는 데에도 같은 연결을 씁니다.</li>
+  </ul>
+
+  <div class="limit">
+    <p><b>연동은 선택입니다.</b> Claude에 로그인하지 않아도 모든 기능이 그대로 돌아갑니다.
+    그때는 이 기기에만 저장되고, 나중에 로그인하면 “올리기” 띠가 떠서 <strong>직접 누를 때만</strong> 올라갑니다.
+    자동으로 합치지 않습니다 — 지운 항목이 되살아나는 사고를 막기 위해서입니다.</p>
+  </div>
+</section>
+
+<section id="install" class="rise">
+  <p class="num">13</p>
+  <h2>설치와 환경</h2>
+
+  <h3>두 가지로 씁니다</h3>
+  <div class="cards">
+    <div><h4>① 브라우저에서 바로</h4><p>주소만 열면 끝입니다. 설치도, 가입도 필요 없습니다. 모든 기능이 돌아가고, 다만 ‘항상 위에 띄우기’와 전역 단축키는 쓸 수 없습니다. 휴대폰도 이 방식입니다.</p></div>
+    <div><h4>② 데스크톱 앱으로 설치</h4><p>Claude 데스크톱 앱에서 이 페이지를 열고 ‘앱으로 설치’를 누릅니다. 그때부터 다른 창 위에 떠 있는 위젯이 되고, 메뉴바 아이콘과 전역 단축키가 생깁니다.</p></div>
+  </div>
+
+  <h3>설치 절차</h3>
+  <ol class="steps">
+    <li><b>Claude 데스크톱 앱에서 페이지를 엽니다</b><span>claude.ai/download 에서 받은 데스크톱 앱이 필요합니다. 브라우저에는 ‘앱으로 설치’ 메뉴가 없습니다.</span></li>
+    <li><b>아티팩트 메뉴 → ‘앱으로 설치’</b><span>독립 창으로 떨어져 나옵니다.</span></li>
+    <li><b>‘플로팅 위젯으로 전환’ 띠에서 허용을 한 번</b><span>창 고정·전역 단축키·메뉴바 아이콘·알림, 네 가지 권한을 한 번에 켭니다.</span></li>
+  </ol>
+  <p><small>새 버전이 올라가면 권한을 다시 한 번 묻습니다. 보안을 위해 그렇게 동작하며, ‘허용’을 한 번 더 누르면 원래 상태로 돌아옵니다.</small></p>
+
+  <h3>요구 사항</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>항목</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td>운영체제</td><td>macOS · Windows · Linux (Claude 데스크톱 앱이 도는 환경). 브라우저만 쓸 경우 제한 없음</td></tr>
+      <tr><td>브라우저</td><td>Chrome · Edge · Safari 등 최신 브라우저. 휴대폰 브라우저 포함</td></tr>
+      <tr><td>계정</td><td>없어도 전 기능 사용 가능. 기기 간 동기화와 AI 연동에만 Claude 계정이 필요</td></tr>
+      <tr><td>설치 용량</td><td>페이지 한 장 (약 210KB). 별도 설치 파일·런타임 없음</td></tr>
+      <tr><td>네트워크</td><td>첫 로딩 이후에는 끊겨도 동작. 동기화만 재접속 시 이어짐</td></tr>
+      <tr><td>권한</td><td>창 고정 · 전역 단축키 · 메뉴바 · 알림 (전부 사용자가 직접 허용)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="data" class="rise">
+  <p class="num">14</p>
+  <h2>데이터는 어디에 있나 — 기관 검토용</h2>
+  <p class="lead">
+    도입을 검토할 때 가장 먼저 확인해야 할 항목입니다. 구조가 단순한 것이 이 프로그램의 답입니다.
+  </p>
+
+  <div class="tw">
+  <table class="free">
+    <thead><tr><th>질문</th><th>답</th></tr></thead>
+    <tbody>
+      <tr><td>데이터가 저장되는 곳</td><td>① 쓰는 사람의 기기(브라우저 저장소) ② 로그인한 경우 그 사람의 Claude 계정 저장소. 이 둘뿐입니다.</td></tr>
+      <tr><td>별도 서버</td><td><b>없습니다.</b> 제작자가 운영하는 수집 서버나 분석 도구가 들어 있지 않습니다.</td></tr>
+      <tr><td>외부 전송</td><td>페이지에서 바깥으로 데이터를 보내는 코드가 없습니다. 외부 접속은 차단된 환경에서 동작합니다.</td></tr>
+      <tr><td>제작자의 열람</td><td>불가능합니다. 저장소는 쓰는 사람의 계정에 묶여 있습니다.</td></tr>
+      <tr><td>로그인 없이 쓰면</td><td>그 기기 밖으로 한 글자도 나가지 않습니다. 기기 안에서만 돕니다.</td></tr>
+      <tr><td>내보내기</td><td>JSON 전체 백업과 CSV를 언제든, 전부. 잠금이 없습니다.</td></tr>
+      <tr><td>지우기</td><td>백업을 받고 브라우저 데이터를 지우면 끝입니다. 해지 절차가 따로 없습니다.</td></tr>
+      <tr><td>화면 노출</td><td>가리기 기능으로 금액·사람 이름을 즉시 가립니다. 가린 항목은 알림 문구에도 내용이 나가지 않습니다.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note">
+    <p><b>소스가 한 장입니다.</b> 프로그램 전체가 HTML 파일 한 장(약 4,800줄)으로 되어 있고
+    외부 라이브러리를 쓰지 않습니다. 기관 보안 검토에서 <strong>읽어서 확인할 수 있는</strong> 크기이고,
+    공급사가 사라져도 그 파일 한 장이면 계속 돌아갑니다.</p>
+  </div>
+</section>
+
+<section id="compare" class="rise">
+  <p class="num">15</p>
+  <h2>다른 도구와 견주면</h2>
+  <p class="lead">
+    일반적인 할 일 관리의 넓이는 전용 앱들이 더 큽니다. 협업, 프로젝트 공유, 캘린더 양방향 연동 같은
+    것은 그쪽이 낫습니다. 이 프로그램이 다른 지점은 아래 다섯 가지입니다.
+  </p>
+
+  <div class="tw">
+  <table class="cmp">
+    <thead><tr><th>이 프로그램의 자리</th><th>일반적인 할 일 앱</th><th>떠 있는 투두</th></tr></thead>
+    <tbody>
+      <tr><td>책상에 상시로 떠 있기</td><td class="no">앱을 열어야 보임</td><td class="yes">다른 창 위에 고정. 접으면 제목줄만</td></tr>
+      <tr><td>남에게서 받을 것 관리</td><td class="no">직접 붙이는 라벨로 흉내</td><td class="yes">문장에서 자동 분류 · 사람/금액/지남 일수</td></tr>
+      <tr><td>독촉 문구</td><td class="no">없음 — 알아서 쓰기</td><td class="yes">상황 5종 × 단계 3단 자동 작성</td></tr>
+      <tr><td>끝낸 뒤의 결과</td><td class="no">체크하면 사라짐</td><td class="yes">결과를 적고, 확정될 날에 다시 올라옴</td></tr>
+      <tr><td>한국어 검색</td><td class="no">글자 그대로만</td><td class="yes">초성 · 띄어쓰기 무시 · 결과까지 검색</td></tr>
+      <tr><td>AI 연동</td><td class="no">별도 연동 설정</td><td class="yes">대화하던 자리에서 바로 목록에 쌓임</td></tr>
+      <tr><td>협업 · 담당자 배정</td><td class="yes">잘합니다</td><td class="no">없습니다 (1인 운영 전제)</td></tr>
+      <tr><td>캘린더 양방향 동기화</td><td class="yes">있습니다</td><td class="no">없습니다</td></tr>
+      <tr><td>첨부파일</td><td class="yes">있습니다</td><td class="no">없습니다 (링크를 메모에 적습니다)</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    정리하면, <strong>혼자 또는 소수가 여러 외부 상대를 상대로 일을 돌리는 자리</strong>에 맞게 만들었습니다.
+    외주 개발, 기관 행정, 1인 사업, 프리랜서처럼 “내가 할 일”보다 “남한테 받아야 할 것”이
+    더 자주 문제가 되는 일입니다. 반대로 팀이 같은 보드를 보며 일을 나누는 자리에는 맞지 않습니다.
+  </p>
+</section>
+
+<section id="cannot" class="rise">
+  <p class="num">16</p>
+  <h2>못 하는 것 — 먼저 적어 둡니다</h2>
+  <p class="lead">
+    도입을 결정하기 전에 알아야 할 한계입니다. 쓰다가 알게 되면 늦습니다.
+  </p>
+  <div class="tw">
+  <table class="free">
+    <thead><tr><th>못 하는 것</th><th>지금은 이렇게 씁니다</th></tr></thead>
+    <tbody>
+      <tr><td>여럿이 같은 목록 쓰기</td><td>한 사람의 목록입니다. 담당자 배정·댓글이 없습니다. 팀이 공유해야 하면 다른 도구와 함께 쓰는 쪽이 낫습니다.</td></tr>
+      <tr><td>창이 닫힌 동안 알림</td><td>열어 둔 동안에만 울립니다. 데스크톱 앱으로 설치해 상시로 띄워 두면 이 문제가 없어집니다.</td></tr>
+      <tr><td>캘린더 양방향 동기화</td><td>기한은 안쪽 주간 판에서 관리합니다. 구글/아웃룩 캘린더와 주고받지 않습니다.</td></tr>
+      <tr><td>첨부파일</td><td>링크를 메모에 적습니다. 파일 자체를 품지 않습니다.</td></tr>
+      <tr><td>반복 일정의 복잡한 규칙</td><td>매일·평일·주말·요일 지정까지입니다. “격주 셋째 주 화요일” 같은 규칙은 없습니다.</td></tr>
+      <tr><td>기관 단위 계정 관리</td><td>개인 계정 단위입니다. 관리자 콘솔이나 사용량 통계가 없습니다.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="adopt" class="rise">
+  <p class="num">17</p>
+  <h2>도입 절차</h2>
+  <ol class="steps">
+    <li><b>링크로 먼저 써 봅니다</b><span>설치도 가입도 없이 브라우저에서 바로 열립니다. 하루치 할 일을 그대로 적어 보는 것이 가장 빠른 검토입니다.</span></li>
+    <li><b>한 주를 그대로 돌려 봅니다</b><span>이 프로그램의 값어치는 ‘기다리는 중’과 ‘브리핑’에서 나오는데, 둘 다 하루로는 드러나지 않습니다. 받을 것이 한 번 지나가 봐야 보입니다.</span></li>
+    <li><b>데스크톱 앱으로 설치합니다</b><span>상시로 띄워 두는 상태가 기본값입니다. 여기부터가 원래 쓰임새입니다.</span></li>
+    <li><b>쓰던 데이터를 옮깁니다</b><span>기존 목록이 CSV로 나오면 그대로 옮길 수 있습니다. 반대로 언제든 JSON·CSV로 빼낼 수 있습니다.</span></li>
+  </ol>
+
+  <div class="note">
+    <p><b>기관에서 검토하실 때.</b> 소스가 한 장이므로 보안 검토에 그 파일을 그대로 전달하면 됩니다.
+    외부로 나가는 통신, 수집 코드, 외부 라이브러리가 없다는 것을 읽어서 확인하실 수 있습니다.
+    필요하시면 기관 환경에 맞춘 문구·갈래 이름 변경, 추가 기능 개발이 가능합니다.</p>
+  </div>
+</section>
+
+<section id="ref" class="rise">
+  <p class="num">18</p>
+  <h2>단축키와 기술 사양</h2>
+
+  <h3>단축키</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>키</th><th>하는 일</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd></td><td>적는 칸으로 커서 이동</td></tr>
+      <tr><td><kbd>⌘F</kbd> / <kbd>Ctrl+F</kbd></td><td>찾기 (초성 가능)</td></tr>
+      <tr><td><kbd>⌘B</kbd> / <kbd>Ctrl+B</kbd></td><td>오늘 브리핑 다시 보기</td></tr>
+      <tr><td><kbd>⌘1</kbd> ~ <kbd>⌘4</kbd></td><td>갈래 바꾸기 (루틴·해야·하고싶·목표)</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>등록 / 실행</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>비우기 · 닫기</td></tr>
+      <tr><td><kbd>⌘Z</kbd></td><td>되돌리기 (일괄 작업도 한 번에)</td></tr>
+      <tr><td><kbd>Alt+Shift+T</kbd></td><td>(설치 시) 어디서든 위젯을 띄우고 바로 입력</td></tr>
+      <tr><td><kbd>Alt+Shift+G</kbd></td><td>(설치 시) 유령 모드 — 클릭이 바탕화면으로 통과</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>기술 사양</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>항목</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td>구성</td><td>HTML 한 장 (약 4,800줄 · 210KB). 프레임워크·외부 라이브러리 없음</td></tr>
+      <tr><td>실행 환경</td><td>Claude 아티팩트 · 데스크톱 앱 설치 지원</td></tr>
+      <tr><td>저장</td><td>계정 저장소(동기화) + 브라우저 저장소(거울 사본). 둘 중 하나만 있어도 동작</td></tr>
+      <tr><td>오프라인</td><td>동작합니다. 접속이 돌아오면 이어서 동기화</td></tr>
+      <tr><td>접근성</td><td>터치 대상 최소 44px · 동작 줄이기 설정 존중 · 글자 대비 4.5:1 이상</td></tr>
+      <tr><td>품질 관리</td><td>자동 회귀 시험 21벌 · 검증 항목 약 200가지. 발행 전 전부 통과시킵니다</td></tr>
+      <tr><td>현재 버전</td><td>v36 (2026년 12월)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <hr>
+  <p><strong>떠 있는 투두</strong> · 프로그램 설명서 v36 · 2026년 12월 기준</p>
+  <p>이 문서에 실린 화면은 모두 실제 동작 화면이며, 예시 데이터로 촬영했습니다.
+  기능·화면은 버전에 따라 달라질 수 있습니다.</p>
+  <p class="muted">문의 및 기관 맞춤 적용 상담은 담당자에게 연락 주시기 바랍니다.</p>
+</footer>
+
+<script>
+(function(){
+  /* 읽은 자리 표시 */
+  var bar = document.getElementById('bar');
+  function prog(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+  }
+  addEventListener('scroll', prog, {passive:true}); prog();
+
+  /* 들어올 때 한 번만 올라온다 */
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var rises = [].slice.call(document.querySelectorAll('.rise'));
+  if(reduce || !('IntersectionObserver' in window)){
+    rises.forEach(function(n){ n.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, {rootMargin:'0px 0px -12% 0px'});
+    rises.forEach(function(n){ io.observe(n); });
+  }
+
+  /* 왼쪽 차례에 현재 절 표시 */
+  var links = [].slice.call(document.querySelectorAll('.idx a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+  function spy(){
+    var y = scrollY + 140, cur = -1;
+    secs.forEach(function(s, i){ if(s.offsetTop <= y) cur = i; });
+    links.forEach(function(a, i){ a.classList.toggle('on', i === cur); });
+  }
+  addEventListener('scroll', spy, {passive:true}); spy();
+
+  /* 연동 문구 복사 */
+  var btn = document.querySelector('[data-copy]');
+  if(btn) btn.addEventListener('click', function(){
+    var t = btn.parentNode.querySelector('pre').innerText;
+    try{
+      navigator.clipboard.writeText(t).then(function(){
+        btn.textContent = '복사했습니다'; setTimeout(function(){ btn.textContent = '복사'; }, 1600);
+      }, function(){ btn.textContent = '복사 실패'; setTimeout(function(){ btn.textContent = '복사'; }, 1600); });
+    }catch(e){ btn.textContent = '복사 실패'; setTimeout(function(){ btn.textContent = '복사'; }, 1600); }
+  });
+})();
+</script>
+</body>
+</html>

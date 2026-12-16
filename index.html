@@ -314,6 +314,8 @@ body.phone .findbar input{font-size:16px}
 .bkrow .copy{flex:1 1 0;min-width:0}
 .bkrow select{flex:1 1 0;min-width:0;width:auto}   /* 없으면 select 가 줄을 다 먹는다 */
 .bkrow .copy:disabled{opacity:.45}
+.bkwrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}   /* 사본 단추는 줄을 넘긴다 */
+.bkwrap .copy{flex:0 0 auto;margin-top:0}
 
 /* ───────── 기다리는 중 칸 ───────── */
 .wlane{margin-top:11px;padding-bottom:2px}
@@ -1144,7 +1146,7 @@ body.phone .wk-dh .d{font-size:13px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v36</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v37</button>
   </footer>
 </div>
 
@@ -1393,6 +1395,7 @@ let undoStack = [];
 function mirror(){
   LS.set(K.tasks, Object.fromEntries(tasks));
   LS.set(K.local, [...localOnly]);
+  try{ autoBackupTouch(); }catch(_){}   /* 자동 백업 — 여기만 걸면 빠지는 길이 없다 */
 }
 function saveUi(){ LS.set(K.ui, ui); }
 
@@ -1427,6 +1430,7 @@ function save(t){
   try{ render(); dbg("save: 그림"); }catch(e){ dbg("save: 그리기 터짐 ‼ "+(e&&e.message)); throw e; }
 }
 function remove(id){
+  try{ snapForce(); }catch(_){}        /* 지우기 전 모습을 먼저 남긴다 */
   tasks.delete(id); localOnly.delete(id);
   mirror(); render();
   if(db) pushWrite(id, ()=> db.doc("tasks/"+id).delete());
@@ -1607,9 +1611,8 @@ function download(name, text, mime){
   }catch(e){ showToast("내려받지 못했습니다: " + (e && e.message)); }
 }
 function exportJson(){
-  const out = {kind:"ttw-backup", ver:1, at:new Date().toISOString(),
-               tasks: [...tasks.values()].map(t=>clean(thaw(t))), ui: thaw(ui)};
-  download(exportName("json"), JSON.stringify(out, null, 2), "application/json");
+  download(exportName("json"), backupText(), "application/json");
+  LS.set(KB.lastOut, Date.now());        /* 7일 알림이 이걸 본다 */
 }
 const csvCell = (v)=>{
   const x = String(v==null ? "" : v);
@@ -1641,6 +1644,7 @@ function importJson(text){
   try{ d = JSON.parse(text); }catch(_){ showToast("읽을 수 없는 파일입니다"); return; }
   const list = Array.isArray(d) ? d : (d && Array.isArray(d.tasks) ? d.tasks : null);
   if(!list){ showToast("이 앱이 내보낸 파일이 아닌 것 같습니다"); return; }
+  if(tasks.size) try{ snapForce(); }catch(_){}   /* 넣기 전 모습을 남긴다 — 잘못된 파일이면 되돌려야 한다 */
   let add = 0, upd = 0, skip = 0;
   for(const raw of list){
     const t = thaw(raw);
@@ -1665,6 +1669,251 @@ function pickImport(){
     r.readAsText(file);
   };
   document.body.append(f); f.click();
+}
+
+/* ───────── 자동 백업 ──────────────────────────────────────────
+   "가끔 톱니바퀴 눌러서 내보내세요" 는 백업 계획이 아니다. 아무도 안 한다.
+   세 겹으로 깐다. 각각 막아 주는 사고가 다르고, 어느 것도 나머지를 대신 못 한다.
+
+   ① 되돌리기 사본 — 모든 기기, 자동, 물어보지 않음
+      바뀔 때마다 이 기기 저장소에 날짜별 사본을 굴린다(최근 7개).
+      막는 것: 잘못 지웠다 · 이상한 백업을 넣었다 · 덮어썼다.
+      **못 막는 것**: 브라우저 데이터 지우기 · 앱 삭제. 같은 저장소라 같이 죽는다.
+      그래서 이것만으로는 백업이라 부르지 않는다.
+
+   ② 파일로 자동 저장 — 되는 기기에서만
+      파일을 한 번 고르면 그 뒤로는 바뀔 때마다 그 파일에 덮어쓴다.
+      기기 밖(디스크·동기화 폴더)에 남으므로 **이것만이 진짜 백업**이다.
+      showSaveFilePicker 가 있는 곳에서만 된다 — 데스크톱 Chrome·Edge.
+      권한은 브라우저를 닫으면 풀릴 수 있다. 사람 손 없이는 다시 못 받으므로
+      그때는 띠로 "잇기" 를 띄운다. 조용히 안 쓰면 백업이 죽은 줄도 모른다.
+
+   ③ 안 되면 찔러 준다
+      마지막으로 파일을 받은 지 7일이 넘으면 띠를 띄운다.
+      iPhone·Android 는 ①③ 까지다. 거기서는 솔직히 그렇게 말한다.
+
+   Claude 안(아티팩트)에서는 ②③ 를 켜지 않는다. 거기는 계정이 이미 원본을
+   들고 있다. 멀쩡한데 백업하라고 찌르면 거짓 불안만 만든다. */
+const KB = {snap:"ttw.snap.v1", lastOut:"ttw.lastout.v1", fileOn:"ttw.fileon.v1"};
+
+function backupTasks(){ return [...tasks.values()].map(t=>clean(thaw(t))); }
+function backupText(){
+  return JSON.stringify({kind:"ttw-backup", ver:1, at:new Date().toISOString(),
+                         tasks: backupTasks(), ui: thaw(ui)}, null, 2);
+}
+
+/* ── ① 되돌리기 사본 ── */
+const SNAP_KEEP = 7, SNAP_GAP = 10*60*1000;
+let snapAt = 0;
+function snapTake(){
+  const now = Date.now();
+  if(now - snapAt < SNAP_GAP) return;
+  let list = LS.get(KB.snap, []); if(!Array.isArray(list)) list = [];
+  const j = JSON.stringify(backupTasks());
+  if(list.length && list[0].j === j) return;        /* 안 바뀌었으면 안 쌓는다 */
+  snapAt = now;
+  list.unshift({at:new Date().toISOString(), n:tasks.size, j});
+  list = list.slice(0, SNAP_KEEP);
+  while(list.length){                               /* 자리가 모자라면 헌 것부터 버린다 */
+    try{ localStorage.setItem(KB.snap, JSON.stringify(list)); return; }
+    catch(_){ list.pop(); }
+  }
+}
+/* 10분 간격을 무시하고 **지금 이 순간**을 박는다. 지우기·가져오기 직전에 쓴다 —
+   사고가 난 뒤에 찍은 사진은 아무 소용이 없다. */
+function snapForce(){ snapAt = 0; snapTake(); }
+function snapList(){ const l = LS.get(KB.snap, []); return Array.isArray(l) ? l : []; }
+function snapRestore(s){
+  importJson(JSON.stringify({kind:"ttw-backup", ver:1, at:s.at, tasks: JSON.parse(s.j), ui:{}}));
+}
+
+/* ── ② 파일로 자동 저장 ── */
+const canFile = typeof window.showSaveFilePicker === "function";
+let fileH = null, fileBusy = false, fileTimer = 0, fileNote = "";
+
+function idbKV(fn){
+  return new Promise((ok, no)=>{
+    let r; try{ r = indexedDB.open("ttw", 1); }catch(e){ return no(e); }
+    r.onupgradeneeded = ()=>{ try{ r.result.createObjectStore("kv"); }catch(_){} };
+    r.onerror = ()=> no(r.error);
+    r.onsuccess = ()=>{
+      try{
+        const tx = r.result.transaction("kv", "readwrite");
+        const q = fn(tx.objectStore("kv"));
+        q.onsuccess = ()=> ok(q.result);
+        q.onerror = ()=> no(q.error);
+      }catch(e){ no(e); }
+    };
+  });
+}
+const kvGet = (k)=> idbKV(s=>s.get(k));
+const kvPut = (k,v)=> idbKV(s=>s.put(v,k));
+const kvDel = (k)=> idbKV(s=>s.delete(k));
+
+async function fileWrite(now){
+  if(!fileH || fileBusy) return;
+  clearTimeout(fileTimer);
+  if(!now){ fileTimer = setTimeout(()=>fileWrite(true), 5000); return; }   /* 글자마다 쓰지 않는다 */
+  fileBusy = true;
+  try{
+    let p = "granted";
+    try{ p = await fileH.queryPermission({mode:"readwrite"}); }catch(_){}
+    if(p !== "granted"){ fileNote = "끊김"; fileBusy = false; repaintBk(); return; }
+    const w = await fileH.createWritable();
+    await w.write("﻿" + backupText());
+    await w.close();
+    LS.set(KB.lastOut, Date.now());
+    fileNote = "";
+  }catch(e){
+    fileNote = "실패: " + ((e && e.message) || "");
+    dbg("자동 백업 실패 " + (e && e.message));
+  }
+  fileBusy = false;
+  repaintBk();
+}
+async function filePick(){
+  if(!canFile) return;
+  try{
+    fileH = await window.showSaveFilePicker({
+      suggestedName: exportName("json"),
+      types: [{description:"떠 있는 투두 백업", accept:{"application/json":[".json"]}}],
+    });
+    await kvPut("backupFile", fileH);
+    LS.set(KB.fileOn, true);
+    setBanner("backup", null);
+    await fileWrite(true);
+    showToast("이제 바뀔 때마다 그 파일에 저장합니다");
+  }catch(e){
+    if(e && e.name === "AbortError") return;          /* 사람이 취소한 것 — 조용히 */
+    showToast("파일을 정하지 못했습니다");
+  }
+  repaintBk();
+}
+async function fileStop(){
+  fileH = null; fileNote = "";
+  LS.set(KB.fileOn, false);
+  try{ await kvDel("backupFile"); }catch(_){}
+  showToast("자동 저장을 껐습니다");
+  repaintBk(); backupNag();
+}
+async function fileRelink(){
+  if(!fileH) return;
+  try{
+    const q = await fileH.requestPermission({mode:"readwrite"});
+    if(q === "granted"){ setBanner("backup", null); fileNote=""; await fileWrite(true); showToast("다시 이었습니다"); }
+    else showToast("권한을 받지 못했습니다");
+  }catch(_){ showToast("다시 잇지 못했습니다"); }
+  repaintBk();
+}
+async function fileBoot(){
+  if(!canFile || !LS.get(KB.fileOn, false)) return;
+  try{ fileH = await kvGet("backupFile"); }catch(_){}
+  if(!fileH){ LS.set(KB.fileOn, false); return; }
+  let p = "prompt";
+  try{ p = await fileH.queryPermission({mode:"readwrite"}); }catch(_){}
+  if(p === "granted"){ fileWrite(true); return; }
+  fileNote = "끊김";
+  setBanner("backup", {title:"자동 백업이 끊겼습니다",
+    body:"브라우저가 파일 권한을 거뒀습니다. 한 번 이어 주시면 다시 돌아갑니다.",
+    action:"잇기", onGo: fileRelink});
+  repaintBk();
+}
+
+/* ── ③ 안 되면 찔러 준다 ── */
+const NAG_DAYS = 7;
+function backupAge(){
+  const last = LS.get(KB.lastOut, 0);
+  return last ? Math.floor((Date.now() - last) / 86400000) : null;
+}
+function backupNag(){
+  if(db) return;                        /* Claude 안 — 계정이 원본을 들고 있다 */
+  if(fileH) return;                     /* 파일로 자동 저장 중 */
+  if(!tasks.size) return;               /* 지킬 게 없으면 조용히 */
+  const age = backupAge();
+  if(age !== null && age < NAG_DAYS) return;
+  setBanner("backup", {
+    title: age === null ? "아직 백업한 적이 없습니다" : `백업한 지 ${age}일 됐습니다`,
+    body: `할 일 ${tasks.size}건이 이 기기에만 있습니다. 파일로 하나 받아 두세요.`,
+    action: "지금 받기",
+    onGo: ()=>{ exportJson(); setBanner("backup", null); },
+  });
+}
+
+/* 모든 변경이 mirror() 를 지난다. 거기 한 줄만 걸면 빠지는 길이 없다. */
+function autoBackupTouch(){
+  try{ snapTake(); }catch(e){ dbg("사본 실패 " + (e && e.message)); }
+  try{ fileWrite(false); }catch(e){ dbg("자동 저장 예약 실패 " + (e && e.message)); }
+}
+
+/* ───────── 설정 창의 "내 데이터" 칸 ─────────
+   상태가 바뀌면(파일을 정했다, 권한이 풀렸다, 껐다) 칸을 통째로 다시 그린다.
+   한 군데서만 만들어야 네 갈래 상태가 어긋나지 않는다. */
+function snapBtn(sn){
+  const when = String(sn.at).slice(5,16).replace("T"," ");   /* 12-16 13:21 */
+  const base = `${when} · ${sn.n}건`;
+  let armed = false, t = 0;
+  const b = el("button",{class:"copy", text: base, onclick:()=>{
+    /* 한 번에 되살려 버리면 잘못 눌렀을 때 되돌릴 데가 없다 */
+    if(!armed){ armed = true; b.textContent = "한 번 더 누르면 되살림";
+      t = setTimeout(()=>{ armed = false; b.textContent = base; }, 4000); return; }
+    clearTimeout(t); snapRestore(sn); closeSheet();
+  }});
+  return b;
+}
+function buildBk(){
+  const bk = el("div",{class:"bkbox", id:"bkbox"});
+  bk.append(el("div",{class:"sublbl", text:"내 데이터"}));
+  const n = tasks.size, na = archivable().length;
+  bk.append(el("div",{class:"bkrow"},
+    el("button",{class:"copy", text:`전부 백업 (JSON · ${n}건)`, onclick:exportJson}),
+    el("button",{class:"copy", text:"엑셀로 보기 (CSV)", onclick:exportCsv})));
+  bk.append(el("div",{class:"bkrow"},
+    el("button",{class:"copy", text:"백업 파일에서 되살리기", onclick:pickImport}),
+    el("button",{class:"copy", text: na ? `${ARCH_DAYS}일 넘은 끝낸 일 ${na}건 보관` : "보관할 것 없음",
+      disabled: na ? null : true, onclick:()=>{ archiveOld(); closeSheet(); }})));
+  bk.append(el("div",{class:"help", text:"JSON 은 하나도 안 잃는 백업이고 CSV 는 엑셀로 여는 용도입니다. 되살릴 때는 같은 항목이면 더 늦게 고친 쪽만 남기므로, 두 기기에서 따로 쓴 것도 안전하게 합쳐집니다. 보관한 것은 목록에서 빠지지만 찾기(⌘F)로는 그대로 나옵니다."}));
+
+  /* ── 자동 백업 ── */
+  bk.append(el("div",{class:"sublbl", text:"자동 백업"}));
+  const age = backupAge();
+  const ago = age === null ? "아직 한 번도 안 받으셨습니다."
+            : age === 0   ? "마지막으로 받으신 건 오늘입니다."
+            :               `마지막으로 받으신 건 ${age}일 전입니다.`;
+  if(db){
+    bk.append(el("div",{class:"help", text:"Claude 계정에 바뀔 때마다 저장되고 있습니다. 이 기기가 없어져도 다른 기기에서 그대로 올라옵니다. 여기서 따로 하실 일은 없습니다."}));
+  } else if(fileH){
+    const nm = fileH.name || "정해 두신 파일";
+    const bad = fileNote === "끊김";
+    bk.append(el("div",{class:"help", text: bad
+      ? `${nm} 에 쓸 권한이 풀렸습니다. 브라우저가 가끔 거둡니다 — 한 번 이어 주시면 다시 돌아갑니다.`
+      : `${nm} 에 바뀔 때마다 덮어쓰고 있습니다. ${ago}`}));
+    bk.append(el("div",{class:"bkrow"},
+      el("button",{class:"copy", text: bad ? "다시 잇기" : "다른 파일로", onclick: bad ? fileRelink : filePick}),
+      el("button",{class:"copy", text:"끄기", onclick: fileStop})));
+  } else if(canFile){
+    bk.append(el("div",{class:"help", text:"파일을 하나 정해 두면, 그 뒤로는 바뀔 때마다 거기에 알아서 덮어씁니다. 기기 밖에 남는 건 이것뿐이라, 진짜 백업은 이것입니다. 동기화 폴더(드라이브·아이클라우드) 안에 두시면 더 좋습니다."}));
+    bk.append(el("div",{class:"bkrow"},
+      el("button",{class:"copy", text:"백업 파일 정하기", onclick: filePick})));
+  } else {
+    bk.append(el("div",{class:"help", text:`이 기기에서는 브라우저가 파일 자동 저장을 막습니다(아이폰 Safari 와 대부분의 휴대폰). 대신 ${NAG_DAYS}일마다 알려 드릴 테니, 그때 위의 ‘전부 백업’ 을 눌러 파일을 받아 두세요. ${ago}`}));
+  }
+
+  /* ── 되돌리기 사본 ── */
+  const snaps = snapList();
+  bk.append(el("div",{class:"sublbl", text:`되돌리기 사본 ${snaps.length}개`}));
+  if(!snaps.length){
+    bk.append(el("div",{class:"help", text:"바뀔 때마다 이 기기 안에 사본을 굴립니다(최근 7개). 아직 쌓인 게 없습니다."}));
+  }else{
+    const row = el("div",{class:"bkwrap"});
+    for(const sn of snaps) row.append(snapBtn(sn));
+    bk.append(row);
+    bk.append(el("div",{class:"help", text:"잘못 지웠을 때 되돌리는 용도입니다. 같은 일은 더 늦게 고친 쪽을 남기므로, 눌러도 지금 쓰시는 것이 지워지지는 않습니다. 다만 이 사본은 이 기기 안에 있어서 브라우저 데이터를 지우면 같이 없어집니다 — 파일 백업을 대신하지 못합니다."}));
+  }
+  return bk;
+}
+function repaintBk(){
+  const old = document.getElementById("bkbox");
+  if(old) old.replaceWith(buildBk());
 }
 
 /* ───────── 보관 ─────────
@@ -3122,7 +3371,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v36 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v37 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -3782,18 +4031,7 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
   }
 
   /* 백업 — 내 데이터는 내가 들고 나갈 수 있어야 한다 */
-  const bk = el("div",{class:"bkbox"});
-  bk.append(el("div",{class:"sublbl", text:"내 데이터"}));
-  const n = tasks.size, na = archivable().length;
-  bk.append(el("div",{class:"bkrow"},
-    el("button",{class:"copy", text:`전부 백업 (JSON · ${n}건)`, onclick:exportJson}),
-    el("button",{class:"copy", text:"엑셀로 보기 (CSV)", onclick:exportCsv})));
-  bk.append(el("div",{class:"bkrow"},
-    el("button",{class:"copy", text:"백업 파일에서 되살리기", onclick:pickImport}),
-    el("button",{class:"copy", text: na ? `${ARCH_DAYS}일 넘은 끝낸 일 ${na}건 보관` : "보관할 것 없음",
-      disabled: na ? null : true, onclick:()=>{ archiveOld(); closeSheet(); }})));
-  bk.append(el("div",{class:"help", text:"JSON 은 하나도 안 잃는 백업이고 CSV 는 엑셀로 여는 용도입니다. 되살릴 때는 같은 항목이면 더 늦게 고친 쪽만 남기므로, 두 기기에서 따로 쓴 것도 안전하게 합쳐집니다. 보관한 것은 목록에서 빠지지만 찾기(⌘F)로는 그대로 나옵니다."}));
-  s.append(bk);
+  s.append(buildBk());
 
   s.append(el("div",{class:"acts"}, el("button",{text:"닫기", onclick:closeSheet})));
 });
@@ -3804,7 +4042,7 @@ function applyOpacity(){
 
 /* ───────── 띠 알림 ───────── */
 const banners = new Map();
-const BORDER = ["perm","reopen","sync","install"];
+const BORDER = ["perm","reopen","sync","backup","install"];
 function setBanner(key, data){ if(data) banners.set(key,data); else banners.delete(key); paintBanner(); }
 function paintBanner(){
   const key = BORDER.find(k=>banners.has(k));
@@ -4499,6 +4737,7 @@ async function bootDb(){
   if(!db){
     clearTimeout(timer);
     setStatus("이 기기에만 저장 중 (로그인하면 Claude와 동기화)", "local");
+    try{ backupNag(); }catch(_){}   /* 계정이 안 받아 주면 백업은 사람 몫이다 */
     return;
   }
   let lastSnapSig = "";
@@ -4762,7 +5001,8 @@ function maybeBrief(){
 /* 시험용 틈. 주소에 ?test=1 을 붙였을 때만 열린다. 띠가 브리핑에 가려
    안 눌리는 것 같은 일은 **눌러 봐야** 잡힌다. 평소에는 아무것도 안 내놓는다. */
 try{ if(/[?&]test=1/.test(location.search))
-  window.__ttw = {setBanner, openBrief, closeBrief, isBriefOn:()=>briefOn}; }catch(_){}
+  window.__ttw = {setBanner, openBrief, closeBrief, isBriefOn:()=>briefOn,
+    snapList, snapTake, backupNag, backupText, buildBk, KB}; }catch(_){}
 
 /* ───────── 다시 볼 날 알림 ─────────
    기다리는 칸의 값어치는 "12/20에 다시 올라옵니다" 라는 **약속** 하나에
@@ -4853,7 +5093,8 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden){ checkD
 
 /* ───────── 켜기 ───────── */
 paintChips(); applyDense(); applyOpacity(); setFieldIcon("idle"); applyWide(); render();
-try{ window.__ttwUp = true; }catch(_){}   /* 머리말의 지킴이에게 "떴다" 고 알린다 */
+try{ window.__ttwUp = true; }catch(_){}
+try{ fileBoot(); }catch(_){}   /* 정해 둔 백업 파일이 있으면 다시 잇는다 */   /* 머리말의 지킴이에게 "떴다" 고 알린다 */
 maybeBrief();
 setTimeout(()=>{ try{ checkPing(); }catch(_){} }, 1500);
 setStatus("저장소 연결 중", "");

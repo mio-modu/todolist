@@ -980,6 +980,76 @@ body.phone .wk-dh .d{font-size:13px}
   *{transition:none!important;animation:none!important}
 }
 </style>
+<script>
+/* ── 흰 화면을 말하게 만든다 ──
+   본문은 모듈 스크립트 한 덩어리다. 그게 시작조차 못 하면(구문 오류,
+   런타임이 안 맞음, 내려받다 끊김) 화면은 그냥 하얗다. 오류도 안 보이고 콘솔도
+   못 연다 — 설치한 앱 창에는 개발자 도구가 없다. 그래서 여기서 지켜본다.
+   이 조각은 일부러 **모듈이 아닌 보통 스크립트**다. 모듈이 죽어도 이건 산다. */
+(function(){
+  var seen = [];
+  function note(m){
+    m = String(m == null ? "" : m).slice(0, 300);
+    if(m && seen.length < 4 && seen.indexOf(m) < 0) seen.push(m);
+  }
+  addEventListener("error", function(e){
+    if(e.message) note(e.message + (e.lineno ? " (" + e.lineno + "줄)" : ""));
+    else if(e.target && e.target.src) note("못 불러옴: " + String(e.target.src).slice(0, 120));
+  }, true);
+  addEventListener("unhandledrejection", function(e){
+    note(e.reason && (e.reason.message || e.reason));
+  });
+
+  function esc(t){ return String(t).replace(/[&<>]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; }); }
+
+  setTimeout(function(){
+    if(window.__ttwUp) return;                              /* 앱이 그려졌다 */
+    /* .lane 은 render() 가 만든다. .brief 는 정적 마크업이라 늘 있으니 보면 안 된다 —
+       그걸 보다가 지킴이가 통째로 입을 다물고 있었다. */
+    if(document.querySelector(".lane")) return;             /* 깃발을 놓쳤어도 화면엔 떴다 */
+
+    var n = 0;
+    try{ n = Object.keys(JSON.parse(localStorage.getItem("ttw.tasks.v1") || "{}")).length; }catch(_){}
+
+    var box = document.createElement("div");
+    box.setAttribute("style", "position:fixed;inset:0;z-index:99999;overflow:auto;"
+      + "background:#0d1118;color:#d7dde7;padding:22px;"
+      + "font:14px/1.65 'IBM Plex Sans KR',system-ui,-apple-system,sans-serif;-webkit-app-region:drag");
+    box.innerHTML =
+        '<div style="max-width:560px;-webkit-app-region:no-drag">'
+      + '<div style="font-size:17px;font-weight:600;color:#ffb454;margin-bottom:6px">앱이 시작하지 못했습니다</div>'
+      + '<div style="color:#8d97a8;margin-bottom:14px">화면은 비었지만 적어 두신 할 일은 그대로입니다'
+      + (n ? ' — 이 기기에 ' + n + '건' : '') + '.</div>'
+      + (seen.length
+          ? '<div style="background:#161d29;border:1px solid #2f3a4c;border-radius:9px;padding:12px 14px;margin-bottom:14px;'
+            + 'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#e6a8a8;white-space:pre-wrap;word-break:break-all">'
+            + seen.map(esc).join("\n") + '</div>'
+          : '<div style="color:#8d97a8;margin-bottom:14px">오류 메시지는 남지 않았습니다. 본문이 아예 안 내려왔을 때 이렇게 됩니다.</div>')
+      + '<div style="display:flex;gap:9px;flex-wrap:wrap">'
+      + '<button id="ttw-again" style="font:inherit;cursor:pointer;padding:9px 16px;min-height:40px;border-radius:9px;'
+      + 'border:1px solid #ffb454;background:transparent;color:#ffb454;font-weight:600">다시 열기</button>'
+      + '<button id="ttw-copy" style="font:inherit;cursor:pointer;padding:9px 16px;min-height:40px;border-radius:9px;'
+      + 'border:1px solid #2f3a4c;background:transparent;color:#d7dde7">내용 복사</button>'
+      + '</div>'
+      + '<div style="color:#5f6b7d;margin-top:16px;font-size:12.5px">다시 열어도 같으면 이 창을 닫고 Claude 앱에서 이 페이지를 연 뒤 '
+      + '다시 설치해 주세요. 할 일은 계정에 남아 있습니다.</div>'
+      + '</div>';
+    document.body.appendChild(box);
+
+    var info = "떠 있는 투두 · " + (document.querySelector("#build") ? document.querySelector("#build").textContent : "?")
+      + "\n" + navigator.userAgent + "\n" + (seen.join("\n") || "(오류 메시지 없음)");
+    var again = document.getElementById("ttw-again");
+    var copy = document.getElementById("ttw-copy");
+    if(again) again.onclick = function(){ location.reload(); };
+    if(copy) copy.onclick = function(){
+      try{
+        navigator.clipboard.writeText(info).then(function(){ copy.textContent = "복사했습니다"; },
+                                                 function(){ copy.textContent = "복사 안 됨"; });
+      }catch(_){ copy.textContent = "복사 안 됨"; }
+    };
+  }, 4500);
+})();
+</script>
 </head>
 <body>
 <div class="app">
@@ -4781,6 +4851,7 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden){ checkD
 
 /* ───────── 켜기 ───────── */
 paintChips(); applyDense(); applyOpacity(); setFieldIcon("idle"); applyWide(); render();
+try{ window.__ttwUp = true; }catch(_){}   /* 머리말의 지킴이에게 "떴다" 고 알린다 */
 maybeBrief();
 setTimeout(()=>{ try{ checkPing(); }catch(_){} }, 1500);
 setStatus("저장소 연결 중", "");

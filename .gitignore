@@ -1,3 +1,9 @@
 node_modules/
 .DS_Store
 *.log
+
+# 내보낸 백업은 레포에 넣지 않는다 — 이 레포는 공개이고,
+# 백업 파일에는 실제 사람 이름과 일정이 그대로 들어 있다.
+떠있는투두-백업-*.json
+*-백업-*.json
+ttw-backup-*.json

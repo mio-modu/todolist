@@ -44,6 +44,13 @@ swap(`  else setBanner("install",{
 swap(`setStatus("이 기기에만 저장 중 (로그인하면 Claude와 동기화)", "local")`,
      `setStatus("이 기기에 저장합니다 · 백업은 톱니바퀴에서", "local")`, '상태줄');
 
+/* 남에게 줄 수 있는 판이어야 한다. 이 주소는 만든 사람의 **개인 아티팩트**다.
+   웹앱에서는 쓰이지도 않으면서 글자로만 남아 같이 배포된다 — 비워 둔다. */
+swap(`const ARTIFACT_URL = "https://claude.ai/artifact/Vycv5sM2wbFkrY98gYbWD8";`,
+     `const ARTIFACT_URL = "";   /* 웹앱 판에서는 비운다 */`, '아티팩트 주소');
+swap(`const ARTIFACT_SLUG = "eaa7aaca-87f5-4c76-bb8d-956313a0ee33";`,
+     `const ARTIFACT_SLUG = "";  /* 웹앱 판에서는 비운다 */`, '아티팩트 슬러그');
+
 /* 3. 껍데기 스크립트를 맨 뒤에 */
 if(!html.includes('</body>')) throw new Error('</body> 를 못 찾았다');
 html = html.replace('</body>', '<script src="pwa.js"></script>\n</body>');

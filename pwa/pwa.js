@@ -129,19 +129,12 @@
     }, 2600);
   }
 
-  /* ── 3. 처음 켠 사람에게 ── */
-  if(!ls.get(K.first)){
-    ls.set(K.first, "1");
-    var empty = true;
-    try{
-      var raw = localStorage.getItem("ttw.tasks.v1");
-      empty = !raw || raw === "{}" || Object.keys(JSON.parse(raw)).length === 0;
-    }catch(_){}
-    if(empty) setTimeout(function(){
-      if(box) return;
-      chip("이 앱은 이 기기에 저장합니다. 쓰던 목록은 톱니바퀴 → ‘백업 파일에서 되살리기’ 로 가져오세요.", null, null);
-    }, 1400);
-  }
+  /* ── 3. 처음 켠 사람에게 ──
+     전에는 여기서 띠를 하나 띄웠다. 지금은 빈 화면에 환영 칸이 뜨고, 그 안에
+     같은 말과 ‘쓰던 목록 가져오기’ 단추가 들어 있다. 띠까지 띄우면
+     처음 열자마자 같은 문장을 세 번(환영 칸·띠·상태줄) 읽게 된다. 띠를 뺀다.
+     K.first 는 뒤에 쓸 데가 있을 수 있어 도장만 찍어 둔다. */
+  if(!ls.get(K.first)) ls.set(K.first, "1");
 
   /* ── 4. 바로가기 (?go=brief / ?go=add) ── */
   try{

@@ -36,7 +36,11 @@ const b = await chromium.launch();
   is(href === 'app.webmanifest', '매니페스트가 걸려 있다', href);
   is(await pg.getAttribute('link[rel=apple-touch-icon]','href') === 'icons/icon-180.png', '아이폰 아이콘이 걸려 있다');
   const src = await pg.content();
-  is(src.indexOf('claude-artifacts-manifest') < 0, '아티팩트 전용 머리말은 빠졌다');
+  /* 글자로 세면 안 된다 — 앱이 "Claude 안인가" 를 바로 이 id 로 판별한다
+     (getElementById). 빠져야 하는 것은 그 글자가 아니라 <script> 태그 자체다. */
+  is(!/<script[^>]*claude-artifacts-manifest/.test(src), '아티팩트 전용 머리말은 빠졌다');
+  is(await pg.evaluate(()=>!document.getElementById('claude-artifacts-manifest')),
+     'Claude 안이 아니라고 스스로 안다');
   is(src.indexOf('설치는 Claude 데스크톱 앱에서') < 0, '여기선 안 통하는 설치 안내가 빠졌다');
   is(src.indexOf('로그인하면 Claude와 동기화') < 0, '지킬 수 없는 동기화 안내가 빠졌다');
 
@@ -103,10 +107,12 @@ const b = await chromium.launch();
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
   await pg.goto(U); await pg.waitForTimeout(2200);
-  is(await pg.locator('#pwabar').isVisible(), '처음 켜면 저장 위치를 알려 준다');
-  is((await pg.textContent('#pwabar')).includes('되살리기'), '안내가 백업에서 가져오는 길을 가리킨다');
-  await pg.locator('#pwabar .pwabar-x').click(); await pg.waitForTimeout(200);
-  is(await pg.locator('#pwabar').count() === 0, '닫으면 사라진다');
+  /* 저장 위치 안내는 띠가 아니라 빈 화면의 환영 칸이 한다 (띠까지 띄우면
+     같은 문장을 세 번 읽게 돼서 뺐다). 가져오는 길도 거기 단추로 있다. */
+  const wel = await pg.textContent('.welcome');
+  is(/이 기기 안에만/.test(wel), '처음 켜면 저장 위치를 알려 준다', wel.slice(0, 40));
+  is(await pg.locator('.welcome .wimp').isVisible(), '안내가 백업에서 가져오는 길을 가리킨다');
+  is(await pg.locator('#pwabar').count() === 0, '쓸데없는 띠는 안 띄운다');
 
   /* beforeinstallprompt 는 헤드리스가 안 띄운다. 띠가 뜨는지만 흉내로 본다 */
   await pg.evaluate(()=>{
@@ -120,6 +126,11 @@ const b = await chromium.launch();
   is((await pg.textContent('#pwabar .pwabar-go')) === '설치', '단추 이름이 설치');
   await pg.locator('#pwabar .pwabar-go').click(); await pg.waitForTimeout(300);
   is(await pg.evaluate(()=>window.__asked === true), '누르면 브라우저 설치창을 부른다');
+  await pg.evaluate(()=>{const e=new Event('beforeinstallprompt');e.prompt=()=>{};
+    Object.defineProperty(e,'userChoice',{value:Promise.resolve({outcome:'accepted'})});dispatchEvent(e);});
+  await pg.waitForTimeout(300);
+  await pg.locator('#pwabar .pwabar-x').click(); await pg.waitForTimeout(250);
+  is(await pg.locator('#pwabar').count() === 0, '닫으면 사라진다');
 
   /* 바로가기 — ?go=brief 로 들어오면 브리핑이 열린다 */
   const pg2 = await ctx.newPage();

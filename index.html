@@ -314,6 +314,15 @@ body.phone .findbar input{font-size:16px}
 .bkrow .copy{flex:1 1 0;min-width:0}
 .bkrow select{flex:1 1 0;min-width:0;width:auto}   /* 없으면 select 가 줄을 다 먹는다 */
 .bkrow .copy:disabled{opacity:.45}
+.welcome{margin:2px 0 14px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.welcome b{display:block;font-size:14px;margin-bottom:4px}
+.welcome p{margin:0;font-size:12px;color:var(--muted);line-height:1.6}
+.welcome .wq{margin-top:9px;font-size:11.5px}
+.wex{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.wex .copy{margin-top:0;flex:0 0 auto;font-size:11.5px}
+.welcome .wimp{margin-top:8px;font-size:11.5px;opacity:.8}
+.welcome .wimp:hover{opacity:1}
+body.phone .wex .copy{min-height:36px}
 .bkwrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}   /* 사본 단추는 줄을 넘긴다 */
 .bkwrap .copy{flex:0 0 auto;margin-top:0}
 
@@ -1076,7 +1085,7 @@ body.phone .wk-dh .d{font-size:13px}
     <button class="iconbtn" id="btn-done" title="끝낸 일 보기" aria-pressed="false">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5l3.2 3.2L14 3"/></svg>
     </button>
-    <button class="iconbtn" id="btn-help" title="사용법과 Claude 연동">
+    <button class="iconbtn" id="btn-help" title="사용법">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M6.3 6.1a1.8 1.8 0 113.1 1.2c-.5.5-1.4.8-1.4 1.8"/><circle cx="8" cy="11.6" r=".8" fill="currentColor" stroke="none"/></svg>
     </button>
     <button class="iconbtn" id="btn-gear" title="설정 — 창·알림·내 데이터(백업)">
@@ -1163,6 +1172,11 @@ const LANES = [
 ];
 const LANE = Object.fromEntries(LANES.map(l=>[l.id,l]));
 const WD = ["일","월","화","수","목","금","토"];
+/* 이 페이지가 Claude 안에서 도는지. PWA 빌드가 아래 꼬리표를 떼어 내므로,
+   웹앱에서는 false 가 된다. Claude 에서만 되는 것들(마이크·계정 동기화·
+   Claude 에서 보내기)을 남에게 주는 판에서 안 보이게 하는 데 쓴다.
+   db 와 달리 **동기로** 정해지므로 도움말을 그릴 때 바로 쓸 수 있다. */
+const inClaude = !!document.getElementById("claude-artifacts-manifest");
 const K = {tasks:"ttw.tasks.v1", ui:"ttw.ui.v1", local:"ttw.localonly.v1", placed:"ttw.placed.v1", fired:"ttw.fired.v1"};
 
 /* ───────── 작은 도구 ───────── */
@@ -2930,6 +2944,27 @@ function typing(){
 }
 let refocus = null;          // 다시 그린 뒤에 다시 손을 둘 칸
 
+/* "내일 3시" 도 읽기는 읽는다 — 다만 03:00 으로 읽는다. 맞는 동작이지만
+   처음 보는 사람에게는 오작동으로 보인다. 예시에서는 오후를 붙여 둔다. */
+const WELCOME = ["내일 오후 3시 팀 미팅 자료", "매일 9시 스트레칭", "금요일 정산 마감 !!", "#하고싶 교토 3박"];
+function welcomeBox(){
+  const w = el("div",{class:"welcome"});
+  w.append(el("b",{text:"한 줄로 적으면 됩니다"}));
+  w.append(el("p",{text:"갈래·날짜·반복을 알아서 잡습니다. 눌러 보세요 — 바로 등록되지 않고 입력칸에 들어갑니다."}));
+  const row = el("div",{class:"wex"});
+  for(const ex of WELCOME) row.append(el("button",{class:"copy", text:ex, onclick:()=>{
+    input.value = ex; input.focus();
+    try{ paintPreview(); }catch(_){}
+  }}));
+  w.append(row);
+  w.append(el("p",{class:"wq", text: inClaude
+    ? "적은 것은 Claude 계정에 저장되어 다른 기기에서도 그대로 올라옵니다."
+    : "가입도, 설치도 필요 없습니다. 적은 것은 이 기기 안에만 남습니다 — 톱니바퀴 ⚙︎ 에서 파일로 받아 두실 수 있습니다."}));
+  /* 백업을 들고 온 사람은 거의 **빈 화면에서** 들고 온다. 그 길을 톱니바퀴 안에만
+     두면 처음 온 사람은 못 찾는다. 보는 자리에 하나 더 둔다. */
+  w.append(el("button",{class:"copy wimp", text:"쓰던 목록 가져오기", onclick:()=>pickImport()}));
+  return w;
+}
 function render(force){
   if(!force && (holding() || typing())){ renderWanted = true; return; }
   renderWanted = false;      // 여기까지 왔으면 밀린 그리기는 갚은 것이다.
@@ -2965,6 +3000,10 @@ function render(force){
   eye.title = reveal ? "지금 보이는 중 — 눌러서 가리기" : "가린 항목 잠깐 보기 (45초)";
 
   lanesBox.innerHTML = "";
+  /* 처음 연 사람에게는 빈 목록만큼 막막한 게 없다. 한 줄 적는 법을 예로 보여 준다.
+     누르면 바로 등록하지 않고 **입력칸에 넣는다** — 날짜·갈래를 어떻게 읽었는지
+     미리보기로 직접 보게 하려는 것이다. 그게 이 앱을 이해시키는 가장 빠른 길이다. */
+  if(!tasks.size && !findQ.trim()) lanesBox.append(welcomeBox());
   try{ const wl = waitBox(); if(wl) lanesBox.append(wl); }catch(e){ noteCrash("기다리는 칸", e); }
   for(const lane of LANES){
     /* 일 자체가 기다리는 중이면 맨 위 '기다리는 중' 칸에만 둔다.
@@ -3887,33 +3926,49 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
     알약의 <code>⌄</code> 를 펴고 적으면 <b>개수가 오르면서 무엇을 했는지</b> 남습니다<br>
     <code>착용컷 랜딩 세부목록에 카피, 배포 넣어줘</code> → 파생된 일은 그 아래로`}));
   body.append(el("div",{class:"hr"}));
+  /* 가리기 설명에서 Claude 쪽 두 줄(전역 단축키·넘기는 요약)은 웹앱에 없는 기능이다.
+     적어 두면 그대로 거짓말이 된다 — 없는 판에서는 지운다. */
   body.append(el("div",{html:`<b>가리기 — 어깨 너머의 눈 막기</b><br>
     <code>개인 상담 예약 내일 비공개</code> 처럼 적거나, <code>상담 가려줘</code><br>
-    가린 항목은 <b>늘 덮여 있습니다.</b> 머리줄의 눈 단추로 45초만 엽니다<br>
-    <code>Alt+Shift+H</code> — 덮고 창까지 접습니다 (다시 누르면 펼침)<br>
-    창에서 눈을 떼거나 <code>Esc</code> 를 누르면 즉시 다시 덮입니다<br>
-    Claude에게 넘기는 요약에도 들어가지 않습니다<br>
-    <span style="color:var(--accent)">다만 자물쇠는 아닙니다.</span> 제목은 저장소에 그대로 들어 있고,
-    팀장님 Claude 계정으로 들어온 사람은 읽을 수 있습니다.`}));
-  body.append(el("div",{class:"hr"}));
-  body.append(el("div",{html:`<b>말로 입력</b><br>
-    입력칸 오른쪽 마이크를 누르고 말한 뒤 다시 누르면 그대로 처리됩니다.<br>
-    브라우저 탭과 Claude 앱 메인 창에서 열립니다. 설치한 위젯 창에서는 마이크가 제공되지 않습니다.`}));
+    가린 항목은 <b>늘 덮여 있습니다.</b> 머리줄의 눈 단추로 45초만 엽니다<br>`
+    + (inClaude ? `<code>Alt+Shift+H</code> — 덮고 창까지 접습니다 (다시 누르면 펼침)<br>` : ``)
+    + `창에서 눈을 떼거나 <code>Esc</code> 를 누르면 즉시 다시 덮입니다<br>`
+    + (inClaude ? `Claude에게 넘기는 요약에도 들어가지 않습니다<br>` : ``)
+    + `<span style="color:var(--accent)">다만 자물쇠는 아닙니다.</span> 제목은 저장소에 그대로 들어 있습니다.`
+    + (inClaude ? `<br>Claude 계정으로 들어온 사람은 읽을 수 있습니다.` : ``)}));
+  if(inClaude){                      /* 마이크는 Claude 가 쥐고 있다. 없는 기능을 적어 두면 거짓말이 된다 */
+    body.append(el("div",{class:"hr"}));
+    body.append(el("div",{html:`<b>말로 입력</b><br>
+      입력칸 오른쪽 마이크를 누르고 말한 뒤 다시 누르면 그대로 처리됩니다.<br>
+      브라우저 탭과 Claude 앱 메인 창에서 열립니다. 설치한 위젯 창에서는 마이크가 제공되지 않습니다.`}));
+  }
   body.append(el("div",{class:"hr"}));
   body.append(el("div",{html:`<b>단축키</b><br>
     <code>⌘K</code> / <code>Ctrl+K</code> 입력창으로<br>
     <code>⌘1~4</code> 갈래 바꾸기 · <code>Enter</code> 등록 · <code>Esc</code> 닫기<br>
-    <code>Alt+Shift+T</code> 어디서든 위젯 띄우고 입력 (앱 설치 시)<br>
+    <code>⌘B</code> 오늘 브리핑 · <code>⌘F</code> 찾기`
+    + (inClaude ? `<br><code>Alt+Shift+T</code> 어디서든 위젯 띄우고 입력 (앱 설치 시)<br>
     <code>Alt+Shift+G</code> 유령 모드 켜고 끄기<br>
-    <code>Alt+Shift+H</code> 전부 가리고 접기`}));
-  body.append(el("div",{class:"hr"}));
-  body.append(el("div",{html:`<b>Claude에서 보내기</b><br>작업하던 Claude 창에 아래를 붙이고 할 일을 이어 쓰면, 이 위젯에 바로 들어옵니다.`}));
+    <code>Alt+Shift+H</code> 전부 가리고 접기` : ``)}));
+  if(inClaude){
+    body.append(el("div",{class:"hr"}));
+    body.append(el("div",{html:`<b>Claude에서 보내기</b><br>작업하던 Claude 창에 아래를 붙이고 할 일을 이어 쓰면, 이 위젯에 바로 들어옵니다.`}));
+  }else{
+    /* 남에게 주는 판. 여기서는 계정도, 서버도 없다 — 그걸 숨기지 않고 먼저 말한다 */
+    body.append(el("div",{class:"hr"}));
+    body.append(el("div",{html:`<b>내 것은 어디에 있나</b><br>
+      적으신 것은 <b>이 기기 안에만</b> 있습니다. 서버로 올라가지 않고, 가입도 없습니다.<br>
+      그래서 브라우저 데이터를 지우면 같이 없어집니다 —
+      톱니바퀴 ⚙︎ → <b>내 데이터</b>에서 파일로 받아 두세요. PC에서는 파일을 하나 정해 두면 알아서 저장합니다.`}));
+  }
   s.append(body);
-  s.append(el("button",{class:"copy", text:"보내는 문구 복사", onclick:async(e)=>{
-    try{ await navigator.clipboard.writeText(claudePrompt()); e.currentTarget.textContent="복사했습니다"; }
-    catch(err){ e.currentTarget.textContent="복사가 막혔습니다 — 아래 주소를 쓰세요"; }
-  }}));
-  s.append(el("div",{class:"help", style:"margin-top:6px;word-break:break-all", text:ARTIFACT_URL}));
+  if(inClaude){
+    s.append(el("button",{class:"copy", text:"보내는 문구 복사", onclick:async(e)=>{
+      try{ await navigator.clipboard.writeText(claudePrompt()); e.currentTarget.textContent="복사했습니다"; }
+      catch(err){ e.currentTarget.textContent="복사가 막혔습니다 — 아래 주소를 쓰세요"; }
+    }}));
+    s.append(el("div",{class:"help", style:"margin-top:6px;word-break:break-all", text:ARTIFACT_URL}));
+  }
   s.append(el("div",{class:"acts"}, el("button",{text:"닫기", onclick:closeSheet})));
 });
 

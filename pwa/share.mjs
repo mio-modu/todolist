@@ -1,5 +1,7 @@
 import pw from '/opt/node-tools/node_modules/playwright/index.js'; const {chromium}=pw;
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MT={'.html':'text/html','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json'};
 function serve(root, port){
   const s=http.createServer((q,r)=>{let f=path.join(root,decodeURIComponent(q.url.split('?')[0]));
@@ -8,8 +10,8 @@ function serve(root, port){
     catch{r.writeHead(404);r.end();}});
   return new Promise(ok=>s.listen(port,'127.0.0.1',()=>ok(s)));
 }
-const a = await serve('/home/user/todolist/docs/app', 8091);   // 남에게 주는 판
-const b2 = await serve('/home/user/todolist', 8092);           // Claude 판
+const a = await serve(path.join(REPO,'docs/app'), 8091);   // 남에게 주는 판
+const b2 = await serve(REPO, 8092);           // Claude 판
 let pass=0,fail=0; const ok=(n,c,x='')=>{c?pass++:fail++;console.log((c?'✅':'❌')+' '+n+(x?'  '+x:''));};
 const br=await chromium.launch();
 
@@ -47,7 +49,7 @@ console.log('\n── 남에게 주는 판 (docs/app) ──');
   ok('⑪ Alt\\+Shift 단축키가 없다', !/Alt\+Shift/.test(h));
   ok('⑫ 대신 "내 것은 어디에 있나" 가 있다', /내 것은 어디에 있나/.test(h));
   ok('⑬ 파일 전체에 아티팩트 주소가 없다',
-     !/Vycv5sM2wbFkrY98gYbWD8|eaa7aaca-87f5/.test(fs.readFileSync('/home/user/todolist/docs/app/index.html','utf8')));
+     !/Vycv5sM2wbFkrY98gYbWD8|eaa7aaca-87f5/.test(fs.readFileSync(path.join(REPO,'docs/app/index.html'),'utf8')));
   // 적고 나면 환영 칸이 사라진다
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
   await pg.fill('#new','내일 오후 3시 팀 미팅 자료'); await pg.press('#new','Enter'); await pg.waitForTimeout(300);

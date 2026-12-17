@@ -2,8 +2,10 @@
    서비스 워커는 보안 맥락에서만 돌므로 127.0.0.1 로 띄운다(localhost 는 안전으로 친다). */
 import pw from '/opt/node-tools/node_modules/playwright/index.js';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium, devices } = pw;
-const ROOT = '/home/user/todolist/docs/app';
+const ROOT = path.join(REPO, 'docs/app');
 const T = {'.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8',
            '.webmanifest':'application/manifest+json; charset=utf-8', '.png':'image/png', '.json':'application/json'};
 let hits = 0;

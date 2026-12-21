@@ -1889,7 +1889,8 @@ function buildBk(){
     el("button",{class:"copy", text:"백업 파일에서 되살리기", onclick:pickImport}),
     el("button",{class:"copy", text: na ? `${ARCH_DAYS}일 넘은 끝낸 일 ${na}건 보관` : "보관할 것 없음",
       disabled: na ? null : true, onclick:()=>{ archiveOld(); closeSheet(); }})));
-  bk.append(el("div",{class:"help", text:"JSON 은 하나도 안 잃는 백업이고 CSV 는 엑셀로 여는 용도입니다. 되살릴 때는 같은 항목이면 더 늦게 고친 쪽만 남기므로, 두 기기에서 따로 쓴 것도 안전하게 합쳐집니다. 보관한 것은 목록에서 빠지지만 찾기(⌘F)로는 그대로 나옵니다."}));
+  bk.append(el("div",{class:"help", text:"JSON 은 하나도 안 잃는 백업이고 CSV 는 엑셀로 여는 용도입니다. 되살릴 때는 같은 항목이면 더 늦게 고친 쪽만 남기므로, 두 기기에서 따로 쓴 것도 안전하게 합쳐집니다. 보관한 것은 목록에서 빠지지만 찾기"
+    + (document.body.classList.contains("phone") ? "" : "(⌘F)") + "로는 그대로 나옵니다."}));
 
   /* ── 자동 백업 ── */
   bk.append(el("div",{class:"sublbl", text:"자동 백업"}));
@@ -3910,6 +3911,9 @@ function claudePrompt(){
 }
 $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
   s.append(el("h3",{text:"쓰는 법"}));
+  /* 손가락으로 쓰는 사람에게 ⌘ 를 적어 두면 그냥 못 쓰는 안내다. PC 전용 줄은
+     여기서 걷어 낸다 — inClaude 가 "어느 판이냐" 라면 이쪽은 "어느 손이냐" 다. */
+  const onPhone = document.body.classList.contains("phone");
   const body = el("div",{class:"help scrolly"});
   body.append(el("div",{html:`한 줄에 그냥 쓰면 갈래·반복·기한을 알아서 잡습니다.<br>
     <code>매일 9시 생성 샘플 5장 확인</code> → 루틴 · 매일 · 09:00 알림<br>
@@ -3922,7 +3926,9 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
     <code>정산 빼줘</code> · <code>샘플 확인 끝냈어</code> · <code>이거 지워</code><br>
     <code>모바일 점검 금요일로</code> · <code>러닝 루틴으로</code> · <code>정산 고정</code><br>
     <code>끝낸 거 다 지워</code> — 완료된 항목 일괄 정리<br>
-    비슷한 게 여럿이면 후보를 띄워 고르게 합니다. 전부 <code>⌘Z</code> 로 되돌아갑니다.<br>
+    비슷한 게 여럿이면 후보를 띄워 고르게 합니다. ${onPhone
+      ? `바꾼 뒤 아래 뜨는 <b>되돌리기</b>로 전부 되돌아갑니다.`
+      : `전부 <code>⌘Z</code> 로 되돌아갑니다.`}<br>
     할 일 제목이 명령어와 겹치면 앞에 <code>+</code> 를 붙이세요.`}));
   body.append(el("div",{class:"hr"}));
   body.append(el("div",{html:`<b>개수와 세부목록</b><br>
@@ -3936,7 +3942,8 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
     <code>개인 상담 예약 내일 비공개</code> 처럼 적거나, <code>상담 가려줘</code><br>
     가린 항목은 <b>늘 덮여 있습니다.</b> 머리줄의 눈 단추로 45초만 엽니다<br>`
     + (inClaude ? `<code>Alt+Shift+H</code> — 덮고 창까지 접습니다 (다시 누르면 펼침)<br>` : ``)
-    + `창에서 눈을 떼거나 <code>Esc</code> 를 누르면 즉시 다시 덮입니다<br>`
+    + (onPhone ? `다른 앱으로 넘어가면 즉시 다시 덮입니다<br>`
+               : `창에서 눈을 떼거나 <code>Esc</code> 를 누르면 즉시 다시 덮입니다<br>`)
     + (inClaude ? `Claude에게 넘기는 요약에도 들어가지 않습니다<br>` : ``)
     + `<span style="color:var(--accent)">다만 자물쇠는 아닙니다.</span> 제목은 저장소에 그대로 들어 있습니다.`
     + (inClaude ? `<br>Claude 계정으로 들어온 사람은 읽을 수 있습니다.` : ``)}));
@@ -3946,14 +3953,16 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
       입력칸 오른쪽 마이크를 누르고 말한 뒤 다시 누르면 그대로 처리됩니다.<br>
       브라우저 탭과 Claude 앱 메인 창에서 열립니다. 설치한 위젯 창에서는 마이크가 제공되지 않습니다.`}));
   }
-  body.append(el("div",{class:"hr"}));
-  body.append(el("div",{html:`<b>단축키</b><br>
-    <code>⌘K</code> / <code>Ctrl+K</code> 입력창으로<br>
-    <code>⌘1~4</code> 갈래 바꾸기 · <code>Enter</code> 등록 · <code>Esc</code> 닫기<br>
-    <code>⌘B</code> 오늘 브리핑 · <code>⌘F</code> 찾기`
-    + (inClaude ? `<br><code>Alt+Shift+T</code> 어디서든 위젯 띄우고 입력 (앱 설치 시)<br>
-    <code>Alt+Shift+G</code> 유령 모드 켜고 끄기<br>
-    <code>Alt+Shift+H</code> 전부 가리고 접기` : ``)}));
+  if(!onPhone){                      /* 휴대폰에는 누를 자판이 없다. 절째로 뺀다 */
+    body.append(el("div",{class:"hr"}));
+    body.append(el("div",{html:`<b>단축키</b><br>
+      <code>⌘K</code> / <code>Ctrl+K</code> 입력창으로<br>
+      <code>⌘1~4</code> 갈래 바꾸기 · <code>Enter</code> 등록 · <code>Esc</code> 닫기<br>
+      <code>⌘B</code> 오늘 브리핑 · <code>⌘F</code> 찾기`
+      + (inClaude ? `<br><code>Alt+Shift+T</code> 어디서든 위젯 띄우고 입력 (앱 설치 시)<br>
+      <code>Alt+Shift+G</code> 유령 모드 켜고 끄기<br>
+      <code>Alt+Shift+H</code> 전부 가리고 접기` : ``)}));
+  }
   if(inClaude){
     body.append(el("div",{class:"hr"}));
     body.append(el("div",{html:`<b>Claude에서 보내기</b><br>작업하던 Claude 창에 아래를 붙이고 할 일을 이어 쓰면, 이 위젯에 바로 들어옵니다.`}));
@@ -3963,7 +3972,9 @@ $("#btn-help").onclick = ()=> openSheet("help",(s)=>{
     body.append(el("div",{html:`<b>내 것은 어디에 있나</b><br>
       적으신 것은 <b>이 기기 안에만</b> 있습니다. 서버로 올라가지 않고, 가입도 없습니다.<br>
       그래서 브라우저 데이터를 지우면 같이 없어집니다 —
-      톱니바퀴 ⚙︎ → <b>내 데이터</b>에서 파일로 받아 두세요. PC에서는 파일을 하나 정해 두면 알아서 저장합니다.`}));
+      톱니바퀴 ⚙︎ → <b>내 데이터</b>에서 파일로 받아 두세요.${onPhone
+        ? ` 받은 파일은 드라이브나 메일로 옮겨 두시면 기기를 바꿔도 그대로 옵니다.`
+        : ` PC에서는 파일을 하나 정해 두면 알아서 저장합니다.`}`}));
   }
   s.append(body);
   if(inClaude){
@@ -4033,7 +4044,9 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
     acts.append(el("button",{class:"copy", text:"모든 화면에 표시", onclick:()=>desktop.window.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true}).then(()=>showToast("모든 화면에 표시합니다")).catch(e=>showToast("안 됩니다: "+e.message))}));
     if(shortcutsOn) acts.append(el("button",{class:"copy", text:"유령 모드 (클릭 통과, Alt+Shift+G로 해제)", onclick:()=>setGhost(true)}));
     acts.append(el("button",{class:"copy", text:"권한 설정 열기", onclick:()=>desktop.permissions.manage().catch(e=>showToast("안 됩니다: "+e.message))}));
-  } else {
+  } else if(inClaude && !onPhone){
+    /* 휴대폰에서는 애초에 못 하는 일이고, 남에게 주는 판에서는 Claude 앱을
+       가리킬 수도 없다. 둘 다 아닐 때만 길을 알려 준다. */
     acts.append(el("div",{class:"help", text:"창 고정·단축키·메뉴바는 데스크톱 앱으로 설치했을 때만 켜집니다. Claude 데스크톱 앱에서 이 페이지를 열고 '앱으로 설치'를 누르세요."}));
   }
   s.append(acts0); s.append(acts);

@@ -1,4 +1,4 @@
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; const {chromium}=pw;
+import pw from '/opt/node-tools/node_modules/playwright/index.js'; const {chromium, devices}=pw;
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -64,6 +64,39 @@ console.log('\n── 남에게 주는 판 (docs/app) ──');
      got.due===tmr && got.remindAt===tmr+'T15:00' && got.title==='팀 미팅 자료',
      JSON.stringify(got)+' / 내일='+tmr);
   await pg.context().close();
+}
+
+// ── 휴대폰에서는 PC 전용 안내가 한 줄도 남으면 안 된다 ──
+console.log('\n── 휴대폰 (iPhone 14) ──');
+{
+  const ctx = await br.newContext({...devices['iPhone 14']});
+  /* 진짜 휴대폰 브라우저에는 showSaveFilePicker 가 없다. 데스크톱 크로미엄으로
+     흉내 내면 남아 있어서, 없는 셈 쳐야 실제와 같은 화면을 본다. */
+  await ctx.addInitScript(()=>{ try{ delete window.showSaveFilePicker; }catch(_){} });
+  const pg = await ctx.newPage(); const errs=[];
+  pg.on('pageerror',e=>errs.push(String(e)));
+  await pg.goto('http://127.0.0.1:8091/index.html',{waitUntil:'networkidle'});
+  await pg.waitForTimeout(900);
+  ok('㉑ 오류 없이 뜬다', errs.length===0, errs.join('|'));
+  ok('㉒ 휴대폰으로 알아본다', await pg.evaluate(()=>document.body.classList.contains('phone')));
+
+  await pg.click('#btn-help'); await pg.waitForTimeout(400);
+  const h = await pg.textContent('.sheet');
+  ok('㉓ 도움말에 ⌘ 단축키가 없다', !/⌘|Ctrl\+/.test(h), (h.match(/⌘\S*/g)||[]).join(' '));
+  ok('㉔ "단축키" 절 자체가 없다', !/단축키/.test(h));
+  ok('㉕ Esc 안내가 없다', !/Esc/.test(h));
+  ok('㉖ PC 전용 파일 자동 저장 안내가 없다', !/PC에서는/.test(h));
+  ok('㉗ 대신 휴대폰에서 되는 길을 알려 준다', /되돌리기/.test(h) && /드라이브나 메일/.test(h));
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+
+  await pg.click('#btn-gear'); await pg.waitForTimeout(400);
+  const g = await pg.textContent('.sheet');
+  ok('㉘ 설정에 데스크톱 앱 안내가 없다', !/데스크톱 앱/.test(g));
+  ok('㉙ 설정에도 ⌘ 가 없다', !/⌘/.test(g), (g.match(/⌘\S*/g)||[]).join(' '));
+  ok('㉚ 못 하는 자동 저장을 권하지 않는다', !/백업 파일 정하기/.test(g) && /7일마다 알려/.test(g));
+  ok('㉛ 가로로 넘치지 않는다',
+     (await pg.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth))===0);
+  await ctx.close();
 }
 
 // ── Claude 판은 그대로여야 한다 ──

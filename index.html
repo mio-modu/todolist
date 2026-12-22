@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" style="background:#0d1118">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
@@ -9,9 +9,21 @@
 <title>떠 있는 투두</title>
 <meta name="claude:search" content="노트북 화면에 늘 떠 있는 반투명 플로팅 투두 위젯. 한 줄 입력으로 할 일을 등록하면 매일·정기 루틴, 해야 하는 일, 하고 싶은 일, 이뤄야 하는 일 네 갈래로 나눠 담긴다. 입력창에 '매일 9시', '내일', '금요일'처럼 쓰면 반복과 기한을 알아서 잡고, 루틴은 연속 며칠인지 세어 준다. Claude 세션에서 보낸 작업이 같은 목록으로 들어온다. 데스크톱 앱으로 설치하면 항상 위에 뜨는 창, 전역 단축키, 메뉴바 아이콘, 알림이 켜진다.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["overlay","shortcuts","notifications","menu-bar"]}</script>
+<!-- 흰 화면의 범인이 여기 있었다.
+     전에는 보통 <link rel="stylesheet"> 였다. 그러면 fonts.googleapis.com 이
+     느리거나 막히는 순간 **HTML 파서가 그 줄에서 멈춘다.** 그 아래 <body> 가
+     아예 안 만들어지고, readyState 는 영원히 "loading" 이다. 화면은 하얗다.
+     아래 지킴이도 body 가 없어 상자를 붙일 데가 없어 조용히 죽었다 —
+     "말하게 만들었다" 던 장치가 정작 이 경우에 한 마디도 못 한 이유다.
+     재현: 그 요청을 매달아 두면 8초 뒤에도 body 가 없다.
+
+     media="print" 로 받으면 파서가 안 멈춘다. 다 받은 뒤 all 로 바꿔 적용한다.
+     글꼴은 늦게 와도 된다 — 화면이 안 뜨는 것보다 낫다. 그동안은
+     Malgun Gothic·Apple SD Gothic Neo 로 멀쩡히 읽힌다. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" media="print" onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <style>
 /* 레이아웃: 좁은 세로 한 칼럼. 위에서 아래로 입력 → 네 갈래 목록 → 상태줄. 창 자체가 반투명 유리판 한 겹, 그 위에 행 한 겹. 그림자 없음, 깊이는 알파 단계로만. */
 :root{
@@ -1045,7 +1057,9 @@ body.phone .wk-dh .d{font-size:13px}
       + '<div style="color:#5f6b7d;margin-top:16px;font-size:12.5px">다시 열어도 같으면 이 창을 닫고 Claude 앱에서 이 페이지를 연 뒤 '
       + '다시 설치해 주세요. 할 일은 계정에 남아 있습니다.</div>'
       + '</div>';
-    document.body.appendChild(box);
+    /* body 가 없을 수도 있다 — 파서가 머리에서 멈춘 경우다. 그때는
+       documentElement 에 붙인다. 붙일 데가 없다고 입을 다물면 안 된다. */
+    (document.body || document.documentElement).appendChild(box);
 
     var info = "떠 있는 투두 · " + (document.querySelector("#build") ? document.querySelector("#build").textContent : "?")
       + "\n" + navigator.userAgent + "\n" + (seen.join("\n") || "(오류 메시지 없음)");

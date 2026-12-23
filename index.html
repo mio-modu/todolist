@@ -1169,7 +1169,7 @@ body.phone .wk-dh .d{font-size:13px}
     <span class="st" id="status">불러오는 중</span>
     <span class="sp"></span>
     <span id="status-right"></span>
-    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v38</button>
+    <button id="build" title="눌러서 이벤트 보기 (Alt+Shift+D)" style="color:var(--muted);text-decoration:none;font-family:var(--font-mono);font-size:9.5px;opacity:.55;padding-left:8px">v39</button>
   </footer>
 </div>
 
@@ -3425,7 +3425,7 @@ const dbgLines = [];
 function dbgPaint(){
   if(!dbgBox) return;
   const head = dbgBox.firstChild;
-  if(head) head.textContent = `v38 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
+  if(head) head.textContent = `v39 · 받은 이벤트 ${dbgN}건 — 세부 네모를 눌러 보세요`;
   const body = dbgBox.lastChild;
   if(body) body.textContent = dbgLines.slice(-8).join("\n") || "아직 아무것도 안 옴";
 }
@@ -4058,6 +4058,15 @@ $("#btn-gear").onclick = ()=> openSheet("gear",(s)=>{
     /* 휴대폰에서는 애초에 못 하는 일이고, 남에게 주는 판에서는 Claude 앱을
        가리킬 수도 없다. 둘 다 아닐 때만 길을 알려 준다. */
     acts.append(el("div",{class:"help", text:"창 고정·단축키·메뉴바는 데스크톱 앱으로 설치했을 때만 켜집니다. Claude 데스크톱 앱에서 이 페이지를 열고 '앱으로 설치'를 누르세요."}));
+    /* 두 번째 문. 전환 길이 머리줄의 띠 하나뿐이면, 그 띠를 닫았거나 허락 창이
+       한 번 엉킨 날 갈 데가 없어진다. 설정 안에도 같은 길을 둔다. */
+    if(desktop && desktop.permissions){
+      acts.append(el("button",{class:"copy", text:"위젯 권한 다시 묻기", onclick:()=>{
+        closeSheet(); askPerms(["overlay","shortcuts","menu-bar","notifications"]);
+      }}));
+      if(desktop.permissions.manage) acts.append(el("button",{class:"copy", text:"권한 설정 열기",
+        onclick:()=>desktop.permissions.manage().catch(e=>showToast("안 됩니다: "+e.message))}));
+    }
   }
   s.append(acts0); s.append(acts);
 
@@ -4790,10 +4799,32 @@ async function bootDesktop(){
   const need = ["overlay","shortcuts","menu-bar","notifications"].filter(p=>st[p]==="prompt");
   if(need.length) setBanner("perm",{
     title:"플로팅 위젯으로 전환", body:"항상 위에 띄우고 단축키·메뉴바·알림을 쓰려면 한 번만 허용하세요.", action:"허용",
-    onGo: async()=>{
-      try{ const r = await desktop.permissions.request(need); setBanner("perm",null); await applyPerms(r); }
-      catch(e){ showToast("권한 요청 실패: "+e.message); }
-    }});
+    onGo: ()=>askPerms(need)});
+}
+
+/* 권한을 묻는다. 허락 창은 **Claude 앱이** 띄우는 것이라 이 페이지가 그릴 수도,
+   치울 수도 없다. 그 창이 멈추면 쓰는 사람 눈에는 앱 전체가 죽은 것처럼 보인다 —
+   화면은 멀쩡히 보이는데 아무것도 안 눌리니 더 그렇다.
+   그래서 오래 걸리면 적어도 **무슨 일이 벌어지는 중인지** 말해 준다.
+   창을 치워 주지는 못한다. 못 하는 일을 하는 척하지 않는다. */
+let permBusy = false;
+async function askPerms(need){
+  if(permBusy){ showToast("이미 묻고 있습니다 — 허락 창을 먼저 닫아 주세요"); return; }
+  if(!(desktop && desktop.permissions)){ showToast("이 창에서는 권한을 물을 수 없습니다"); return; }
+  permBusy = true;
+  const slow = setTimeout(()=>{
+    showToast("허락 창이 안 닫히면 Esc 를 누르거나 창을 닫았다 여세요");
+  }, 12000);
+  try{
+    const r = await desktop.permissions.request(need);
+    setBanner("perm", null);
+    await applyPerms(r);
+  }catch(e){
+    showToast("권한 요청 실패: " + (e && e.message ? e.message : e));
+  }finally{
+    clearTimeout(slow);
+    permBusy = false;
+  }
 }
 
 /* ───────── 저장소 ───────── */
@@ -5084,7 +5115,10 @@ function maybeBrief(){
    안 눌리는 것 같은 일은 **눌러 봐야** 잡힌다. 평소에는 아무것도 안 내놓는다. */
 try{ if(/[?&]test=1/.test(location.search))
   window.__ttw = {setBanner, openBrief, closeBrief, isBriefOn:()=>briefOn,
-    snapList, snapTake, backupNag, backupText, buildBk, KB}; }catch(_){}
+    snapList, snapTake, backupNag, backupText, buildBk, KB,
+    /* 띠 종류를 통째로 내준다. 시험이 종류를 손으로 적어 두면, 새 띠가 생길
+       때마다 시험이 조용히 낡는다 — 실제로 v37 의 백업 띠에 두 번째로 당했다. */
+    BORDER}; }catch(_){}
 
 /* ───────── 다시 볼 날 알림 ─────────
    기다리는 칸의 값어치는 "12/20에 다시 올라옵니다" 라는 **약속** 하나에
